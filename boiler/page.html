@@ -965,5 +965,7 @@ async function refresh() {
 async function refreshForecast() { try { FC = await (await fetch("/api/forecast", {cache: "no-store"})).json(); } catch (e) { FC = {error: "Forecast unavailable"}; } if (S) { renderToday(S); renderForecast(); } }
 showTab();
 refresh().then(refreshForecast).then(refreshServices);
-setInterval(refresh, 20000); setInterval(refreshForecast, 600000); setInterval(refreshServices, 60000);
+let BUSY = false;                                      /* every 3 s while the page is on screen; paused in the background */
+setInterval(async () => { if (document.hidden || BUSY) return; BUSY = true; try { await refresh(); } finally { BUSY = false; } }, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); }); setInterval(refreshForecast, 600000); setInterval(refreshServices, 60000);
 </script></body></html>

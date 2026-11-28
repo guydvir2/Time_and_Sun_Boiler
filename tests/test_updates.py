@@ -66,3 +66,12 @@ def test_commits_are_remembered(monkeypatch):
     updates._commits.clear()
     updates.fetch_branches(); updates.fetch_branches()
     assert sum(1 for c in calls if c.startswith("commits/")) == 1
+
+
+def test_sun_hours_israel():
+    import os, time
+    from datetime import date
+    from boiler.tune import sun_hours
+    os.environ["TZ"] = "Asia/Jerusalem"; time.tzset()
+    assert sun_hours(32.0, 34.8, date(2026, 11, 28)) == (6, 17)   # 06:20 / 16:33
+    assert sun_hours(32.0, 34.8, date(2026, 6, 21)) == (6, 20)    # 05:33 / 19:47 (summer time)
