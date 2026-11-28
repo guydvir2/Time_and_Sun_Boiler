@@ -55,6 +55,14 @@ class ReadingsTest(Base):
         self.assertEqual(cps(datetime(2026, 11, 28, 21, 30))[3], "done_today")
 
 
+class ColdTapTest(Base):
+    def test_cold_tap_any_time(self):
+        cp = lambda: next(c for c in readings.summary(self.s, datetime(2026, 11, 28, 12))["checkpoints"] if c["id"] == 7)
+        self.assertEqual(cp()["state"], "idle")                 # no window, never red
+        self.assertTrue(readings.add(self.s, 7, 18.5, now=datetime(2026, 11, 28, 11))[0])
+        self.assertEqual((cp()["state"], cp()["count"]), ("done_today", 1))
+
+
 class ReadingsApiTest(OpenControlsTest):
     def test_open_without_password(self):
         code, j = self.post("/api/readings/add", {"cp": 1, "temp": 41})

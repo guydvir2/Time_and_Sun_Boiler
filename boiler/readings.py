@@ -21,6 +21,7 @@ CHECKPOINTS = [
     {"id": 1, "name": "End of sun", "value": "Most valuable", "target": 15, "gives": "Real solar gain, sunny vs cloudy"},
     {"id": 3, "name": "After phase-1 showers", "value": "Mid", "target": 7, "gives": "What run 2 must cover"},
     {"id": 5, "name": "6 AM", "value": "Mid", "target": 5, "gives": "Overnight heat loss"},
+    {"id": 7, "name": "Cold tap", "value": "Mid", "target": 5, "gives": "Real refill (inlet) temperature"},
     {"id": 4, "name": "After run 2 + showers", "value": "Less", "target": 5, "gives": "Was 55–60°C enough"},
     {"id": 2, "name": "End of run 1", "value": "Nice to have", "target": 2, "gives": "Confirms the 70°C cut-off"},
 ]
@@ -192,6 +193,8 @@ def summary(s, now=None):
                 state, text = "missed", f"Missed today (window {win[0]:%H:%M}–{win[1]:%H:%M})"
             elif win:
                 state, text = "idle", f"Today {win[0]:%H:%M}–{win[1]:%H:%M}"
+            elif cid == 7:
+                state, text = "idle", "Any time: cold tap fully open until the temperature stops falling"
             else:
                 state, text = "idle", "No window today"
             if state == "now" and suggest is None:
