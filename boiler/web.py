@@ -33,7 +33,7 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TUNE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tune.html")
 COOKIE = "boiler_session"
 # Operating the boiler needs no password (anyone on the network can use the buttons); everything else is admin.
-OPEN_PATHS = ("/api/run", "/api/stop", "/api/later/cancel", "/api/missed", "/api/run2")
+OPEN_PATHS = ("/api/run", "/api/stop", "/api/later/cancel", "/api/missed", "/api/run2", "/api/readings/add", "/api/readings/delete")
 CSRF_HEADER = ("X-Requested-With", "boiler-ui")      # a cross-site page cannot send this without our consent
 FORECAST_TTL = 1800                                  # seconds
 SERVICES_TTL = 60                                    # seconds between live link checks
@@ -360,6 +360,12 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(200, {"schedule": schedule.load(c.s), "max_minutes": c.s.max_manual_minutes,
                              "run1_pct": c.s.run1_pct, "run2_at": c.s.run2_at, "run2_topup": c.s.run2_topup, "run2_on": c.s.run2_on,
                              "controls": self._controls()})
+        elif path == "/api/readings":                 # tap-temperature calibration readings: open, like the boiler buttons
+            from . import readings
+            try:
+                self._json(200, readings.summary(c.s))
+            except Exception as e:
+                self._json(500, {"error": str(e)})
         elif path == "/api/forecast":
             self._json(200, c.forecast())
         elif path == "/healthz":
@@ -401,6 +407,13 @@ class _Handler(BaseHTTPRequestHandler):
             return self._preview(body)
         if path == "/api/sunshine":                   # fetch public data into the cache: no password needed
             return self._sunshine()
+        if path in ("/api/readings/add", "/api/readings/delete"):   # anyone at the tap can log a reading
+            from . import readings
+            if path.endswith("/add"):
+                ok, msg, rec = readings.add(c.s, body.get("cp"), body.get("temp"), monitor=c.app.power if c.app else None)
+            else:
+                ok, msg = readings.delete(c.s, str(body.get("id", "")))
+            return self._json(200 if ok else 400, {"ok": ok, "message": msg})
 
         if path not in ("/api/run2", "/api/run", "/api/stop", "/api/auto", "/api/later/cancel", "/api/formula", "/api/schedule",
                         "/api/settings", "/api/settings/test", "/api/missed", "/api/updates/start"):

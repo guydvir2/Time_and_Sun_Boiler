@@ -59,6 +59,23 @@ h2 small{font-weight:500;color:var(--mute);font-size:13px;margin-left:6px}
 .plan li i{width:9px;height:9px;border-radius:50%;flex:none;position:relative;top:-1px;background:var(--mute)}
 .plan li.green i{background:var(--ok)}.plan li.yellow i{background:var(--warn)}.plan li.red i{background:var(--bad)}.plan li.grey i{background:var(--line)}
 .plan li b{font-weight:700;color:var(--mute);min-width:1.2em}
+/* readings tab: green done, orange take it now, red missed, grey waiting */
+.rd-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rd-add select{flex:1 1 220px;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;font:inherit;color:inherit}
+.rd-add input{width:90px}
+.rd-cp{display:grid;grid-template-columns:12px minmax(0,1fr) 70px;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.rd-cp:first-of-type{border-top:0}
+.rd-cp>i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.rd-cp.done_today>i,.rd-cp.complete>i{background:var(--ok)}.rd-cp.now>i{background:var(--warn)}.rd-cp.missed>i{background:var(--bad)}
+.rd-cp b{font-weight:600}.rd-cp small{color:var(--mute);font-size:12.5px}
+.rd-cp .n{text-align:right;font-size:14px}
+.rd-cp .t{grid-column:2/4;font-size:13px;color:var(--mute)}
+.rd-cp.now .t{color:var(--warn)}.rd-cp.missed .t{color:var(--bad)}.rd-cp.done_today .t,.rd-cp.complete .t{color:var(--ok)}
+.rd-bar{grid-column:2/4;height:5px;background:var(--soft);border-radius:3px;overflow:hidden}.rd-bar span{display:block;height:100%;background:var(--ok)}
+.rd-log{width:100%;border-collapse:collapse;font-size:13.5px}
+.rd-log td,.rd-log th{padding:7px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.rd-log th{color:var(--mute);font-weight:600;border-top:0}
+.rd-log .x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:16px;padding:0 4px}
 
 /* hero */
 .hero{padding:20px 18px 16px}
@@ -275,6 +292,7 @@ h3.sub{font-size:14px;font-weight:600;margin:14px 0 6px}.r2set{display:flex;gap:
   <a href="#history" data-tab="history"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</a>
   <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
   <a href="#tune" data-tab="tune"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tune</a>
+  <a href="#readings" data-tab="readings"><svg viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>Readings</a>
   <a href="#plan" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M8 11h8M8 15h8M8 19h5"/></svg>Plan</a>
 </nav>
 <noscript>This page needs JavaScript.</noscript>
@@ -320,6 +338,7 @@ h3.sub{font-size:14px;font-weight:600;margin:14px 0 6px}.r2set{display:flex;gap:
   <div id="autobox"></div></section>
 
 <!-- ============ PLAN (admin) ============ -->
+<section class="tab" id="t-readings"><div id="rd-body"></div></section>
 <section class="tab" id="t-plan"><div id="plan-body"></div></section>
 
 <!-- ============ SETUP WIZARD ============ -->
@@ -349,12 +368,13 @@ let tt; function toast(m) { const t = $("toast"); t.textContent = m; t.style.dis
 /* ---------- tabs ---------- */
 function showTab() {
   let name = (location.hash || "#home").slice(1); if (name === "schedule") name = "settings";   /* schedule now lives in Settings */
-  const id = ["home", "schedule", "history", "settings", "tune", "plan", "setup"].includes(name) ? name : "home";
+  const id = ["home", "schedule", "history", "settings", "tune", "plan", "readings", "setup"].includes(name) ? name : "home";
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "t-" + id));
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === id));
   if (id === "settings") loadSettings();
   if (id === "tune" && !$("tuneframe").src) $("tuneframe").src = "/tune?embed=1";
   if (id === "plan") loadPlan();
+  if (id === "readings") loadReadings();
   if (id === "setup") startWizard();
   document.querySelector("nav").style.display = id === "setup" ? "none" : "";
 }
@@ -760,6 +780,60 @@ function loadPlan() {
     for (const [lvl, text] of sec.items) { const li = h("li", lvl); li.append(h("i"), h("span", "", text)); ul.append(li); }
     c.append(t, ul); return c;
   }));
+}
+
+/* ---------- readings: manual tap temperatures for calibration (anyone can log) ---------- */
+let RD = null, RD_CP = null;
+async function loadReadings() {
+  try { RD = await (await fetch("/api/readings", {cache: "no-store"})).json(); } catch (e) { RD = {error: "Can't reach the boiler service"}; }
+  renderReadings();
+}
+function renderReadings() {
+  const body = $("rd-body");
+  if (!RD || RD.error) { body.replaceChildren(h("div", "card note", RD ? RD.error : "Loading…")); return; }
+  /* add */
+  const add = h("div", "card"); add.append(h("h2", "", "Add reading"));
+  const row = h("div", "rd-add"), sel = h("select"); sel.setAttribute("aria-label", "Checkpoint");
+  for (const c of RD.checkpoints) { const o = h("option", "", `${c.id} · ${c.name}${c.state === "now" ? "  (now)" : ""}`); o.value = c.id; sel.append(o); }
+  sel.value = RD_CP || RD.suggest; sel.onchange = () => RD_CP = Number(sel.value);
+  const t = h("input"); t.type = "number"; t.step = "0.5"; t.min = "0"; t.max = "100"; t.placeholder = "°C"; t.setAttribute("aria-label", "Temperature °C");
+  const go = h("button", "btn go", "Save"), err = h("div", "note");
+  go.onclick = async () => {
+    if (t.value === "") { err.textContent = "Enter the temperature first"; return; }
+    go.disabled = true; const r = await post("/api/readings/add", {cp: Number(sel.value), temp: Number(t.value)}); go.disabled = false;
+    toast(r.message); if (r.ok) { RD_CP = null; loadReadings(); }
+  };
+  t.oninput = () => err.textContent = "";
+  row.append(sel, t, go); add.append(row, err, h("div", "note", "Same tap every time. Run it until the temperature stops rising. Time, weather and boiler state are saved with it."));
+  /* progress */
+  const pr = h("div", "card"); const pt = h("h2", "", "Progress"); pt.append(h("small", "", "by value")); pr.append(pt);
+  for (const c of RD.checkpoints) {
+    const r = h("div", "rd-cp " + c.state), nm = h("span"); nm.append(h("b", "", `${c.id} · ${c.name}`), h("small", "", "  " + c.value));
+    const bar = h("div", "rd-bar"), fill = h("span"); fill.style.width = Math.min(100, Math.round(c.count / c.target * 100)) + "%"; bar.append(fill);
+    r.append(h("i"), nm, h("span", "n", `${c.count} / ${c.target}`), h("span"), bar, h("span"), h("span", "t", `${c.text} · ${c.gives}`));
+    pr.append(r);
+  }
+  /* log */
+  const lg = h("div", "card"); lg.append(h("h2", "", "Log"));
+  if (!RD.rows.length) lg.append(h("div", "note", "No readings yet. Start with the end-of-sun reading today."));
+  else {
+    const tb = h("table", "rd-log"), hd = h("tr");
+    for (const x of ["When", "Checkpoint", "°C", "Weather", "Result", ""]) hd.append(h("th", "", x)); tb.append(hd);
+    for (const r of RD.rows) {
+      const tr = h("tr"), when = new Date(r.at);
+      const w = r.weather ? `${r.weather.temp}° · ${r.weather.clouds}% clouds` : "—";
+      let res = r.boiler ? r.boiler.state.replace("_", " ") : "—";
+      if (r.test) res = r.test.status === "ok" ? `${r.test.minutes} min → ${r.test.rate}°C/min` : `${r.test.minutes} min, no cut-off`;
+      const x = h("button", "x", "✕"); x.setAttribute("aria-label", "Delete reading");
+      x.onclick = async () => { if (!confirm("Delete this reading?")) return; const q = await post("/api/readings/delete", {id: r.id}); toast(q.message); if (q.ok) loadReadings(); };
+      const del = h("td"); del.append(x);
+      tr.append(h("td", "", when.toLocaleDateString([], {day: "numeric", month: "short"}) + " " + r.at.slice(11, 16)),
+                h("td", "", `${r.cp} · ${r.name}`), h("td", "", String(r.temp)), h("td", "", w), h("td", "", res), del);
+      tb.append(tr);
+    }
+    lg.append(tb);
+  }
+  body.replaceChildren(add, pr, lg);
 }
 
 /* ---------- settings (shared by the Settings tab and the wizard) ---------- */

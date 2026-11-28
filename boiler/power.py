@@ -213,7 +213,7 @@ class PowerMonitor:
                 if self.relay == "OFF" and self.relay_since and self.relay_since >= sess["start"] \
                         and (now - self.relay_since).total_seconds() <= self._window():
                     end = self.relay_since                                # it was really off since the relay switched
-                self._close_session(end, locked=True)
+                self._close_session(end, locked=True, cutoff=self.relay == "ON")
 
     def _tick(self, now):
         """No readings for a while: close an open session at its last reading (the sensor went quiet)."""
@@ -222,7 +222,7 @@ class PowerMonitor:
             if sess and (now - sess["last"]).total_seconds() > STALE_SECONDS:
                 self._close_session(sess["last"], locked=True)
 
-    def _close_session(self, end, locked=False):
+    def _close_session(self, end, locked=False, cutoff=None):
         def go():
             sess, self._sess = self._sess, None
             if not sess:
@@ -231,7 +231,8 @@ class PowerMonitor:
             if minutes < 0.5:                              # a blip, not a heating run
                 return
             rec = {"start": sess["start"].isoformat(timespec="seconds"), "end": end.isoformat(timespec="seconds"),
-                   "minutes": round(minutes, 1), "kwh": round(sess["kwh"], 3), "peak_w": round(sess["peak"])}
+                   "minutes": round(minutes, 1), "kwh": round(sess["kwh"], 3), "peak_w": round(sess["peak"]),
+                   "cutoff": cutoff}       # True: draw stopped with the relay still ON = thermostat cut-off (tank hot)
             try:
                 os.makedirs(self.s.stored_dir, exist_ok=True)
                 with open(self.s.power_file, "a") as f:
