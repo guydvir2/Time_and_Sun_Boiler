@@ -240,8 +240,13 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
 .svsum::after{content:"▸";margin-left:auto;color:var(--mute)}details[open]>.svsum::after{content:"▾"}.svsum .bad{color:var(--bad);font-weight:600}
 details#services[open] #sv{margin-top:10px}
 .top2{display:grid;gap:0 10px}@media (min-width:720px){.top2{grid-template-columns:2fr 3fr}.top2 .hmeta,.top2 .hrow3{grid-template-columns:1fr 1fr}}
+.onbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;background:#A32D2D;color:#fff;border-radius:5px;padding:8px 12px;margin-bottom:10px;font-size:14px}
+.onbar .pulse{width:9px;height:9px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite;flex:none}.onbar b{font-variant-numeric:tabular-nums}
+.onbar button{margin-left:auto;background:transparent;color:#fff;border:1px solid #fff;border-radius:4px;padding:5px 12px;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.onbar .pulse{animation:none}}
 </style></head><body>
 <main>
+<div class="onbar" id="onbar" hidden></div>
 <div class="holdbar" id="holdbar" hidden></div>
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="7" fill="var(--sun)"/><path d="M2 22c4-3 7-3 10 0s8 3 11 0 5-3 7-2v9H2z" fill="var(--water)"/></svg>BoilerMind<a class="ver" id="ver" href="#settings" hidden></a></div>
@@ -467,14 +472,17 @@ function renderExtra(d) {
 
 /* ---------- boiler: on/off with a live counter, and today's on-time ---------- */
 let ON_SINCE = null;
-setInterval(() => { const e = $("oncnt"); if (!e || !ON_SINCE) return; const s_ = Math.max(0, Math.round((Date.now() - ON_SINCE) / 1000));
-  e.textContent = s_ >= 3600 ? `${Math.floor(s_ / 3600)}:${pad2(Math.floor(s_ / 60) % 60)}:${pad2(s_ % 60)}` : `${Math.floor(s_ / 60)}:${pad2(s_ % 60)}`; }, 1000);
+const tickOn = () => { if (!ON_SINCE) return; const s_ = Math.max(0, Math.round((Date.now() - ON_SINCE) / 1000));
+  const t = s_ >= 3600 ? `${Math.floor(s_ / 3600)}:${pad2(Math.floor(s_ / 60) % 60)}:${pad2(s_ % 60)}` : `${Math.floor(s_ / 60)}:${pad2(s_ % 60)}`;
+  for (const id of ["oncnt", "oncnt2"]) { const e = $(id); if (e) e.textContent = t; } };
+setInterval(tickOn, 1000);
 function renderBoiler(d) {
   const box = $("boiler"); box.replaceChildren(); box.className = "hc";
   const pl = d.power && d.power.live, relay = pl && pl.relay, run = d.running;
   const isOn = relay ? relay === "ON" : !!run;
   const skew = Date.now() - Date.parse(d.now);                 /* server clock vs this device */
   const via = {mqtt_tasmota: "via MQTT", homeassistant: "via Home Assistant", dryrun: "test mode"}[(d.drivers || [])[0]] || "";
+  const ob = $("onbar"); ob.hidden = !isOn; ob.replaceChildren();
   if (!isOn) {
     ON_SINCE = null;
     const r = h("div", "brow"); r.append(h("i", "dot"), h("span", "v", "Boiler off"), h("span", "k", via ? "· " + via : "")); box.append(r);
@@ -495,6 +503,14 @@ function renderBoiler(d) {
       top.append(st);
     }
     box.append(top);
+    const c2 = h("b", "", ON_SINCE ? "" : "ON"); c2.id = "oncnt2";
+    ob.append(h("i", "pulse"), h("span", "", "Boiler ON"), c2, h("span", "", run ? `· ${Math.max(1, Math.round((Date.parse(run.until) - Date.parse(d.now)) / 60000))} min left` : "· no timer"));
+    if (d.controls.can_stop || d.controls.available) {
+      const sb = h("button", "", "Stop");
+      sb.onclick = async () => { if (!confirm("Switch the boiler off now?")) return; sb.disabled = true; const r = await post("/api/stop"); toast(r.ok ? "Stopped" : r.message); refresh(); };
+      ob.append(sb);
+    }
+    tickOn();
   }
   const t = d.totals.today, seg = [["Auto", t.auto, "a"], ["Preset", t.preset, "p"], ["Manual", t.manual, "m"]].filter(x => x[1] > 0);
   const foot = h("div", "tday"), hd = h("div", "split"); hd.append(h("span", "k", "On today"), h("span", "v", t.total ? `${t.total} min · ${money(d, t.cost)}` : "Not yet"));
