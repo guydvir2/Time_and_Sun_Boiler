@@ -33,7 +33,7 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 TUNE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tune.html")
 COOKIE = "boiler_session"
 # Operating the boiler needs no password (anyone on the network can use the buttons); everything else is admin.
-OPEN_PATHS = ("/api/run", "/api/stop", "/api/later/cancel", "/api/missed")
+OPEN_PATHS = ("/api/run", "/api/stop", "/api/later/cancel", "/api/missed", "/api/run2")
 CSRF_HEADER = ("X-Requested-With", "boiler-ui")      # a cross-site page cannot send this without our consent
 FORECAST_TTL = 1800                                  # seconds
 SERVICES_TTL = 60                                    # seconds between live link checks
@@ -133,7 +133,7 @@ def build_status(s, driver_names, formula=None, now=None, power=None):
         "energy": {"kw": s.boiler_kw, "price_kwh": s.price_kwh, "currency": s.currency},
         "today": todays, "base": base,
         "last": hist[-1] if hist else None,
-        "check_every_min": s.sleep_minutes, "run1_pct": s.run1_pct, "run2_at": s.run2_at, "run2_topup": s.run2_topup, "min_run": s.min_run,
+        "check_every_min": s.sleep_minutes, "run1_pct": s.run1_pct, "run2_at": s.run2_at, "run2_topup": s.run2_topup, "run2_on": s.run2_on, "min_run": s.min_run,
         "drivers": list(driver_names),
         "history": hist,
         "weather": _today_weather(s, today),
@@ -401,7 +401,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/sunshine":                   # fetch public data into the cache: no password needed
             return self._sunshine()
 
-        if path not in ("/api/run", "/api/stop", "/api/auto", "/api/later/cancel", "/api/formula", "/api/schedule",
+        if path not in ("/api/run2", "/api/run", "/api/stop", "/api/auto", "/api/later/cancel", "/api/formula", "/api/schedule",
                         "/api/settings", "/api/settings/test", "/api/missed", "/api/updates/start"):
             return self._json(404, {"ok": False, "message": "Not found"})
         if path not in OPEN_PATHS:                    # admin actions: dashboard password required
@@ -414,6 +414,16 @@ class _Handler(BaseHTTPRequestHandler):
             ok, msg = updates.start_update(branch)
             log_event(c.s, "manual", f"Update to {branch}: {msg}", ok)
             return self._json(200 if ok else 502, {"ok": ok, "message": msg})
+        if path == "/api/run2":                       # Home toggle for the run 2 top-up (an operation, like extra hot water)
+            from . import setup
+            on = bool(body.get("on"))
+            try:
+                setup.save(c.s, {("parameters", "RUN2_ON"): "True" if on else "False"})
+            except OSError as e:
+                return self._json(500, {"ok": False, "message": f"Could not save: {e}"})
+            c.settings_changed()
+            log_event(c.s, "manual", f"Run 2 top-up turned {'on' if on else 'off'}", True)
+            return self._json(200, {"ok": True, "message": f"Run 2 {'on' if on else 'off'}"})
         if path == "/api/auto":                       # pause/resume needs no driver
             return self._auto(body)
         if path == "/api/later/cancel":

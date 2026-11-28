@@ -125,3 +125,14 @@ class TopUp(unittest.TestCase):
         rolling.apply_estimate(plan, 0, 27, 10, datetime(2026, 11, 28, 16, 0), now, final=True)
         rolling.sync_runs(plan, S, "18:30", now)
         self.assertEqual(plan["runs"][1]["status"], "skipped")
+
+
+class TopUpToggle(unittest.TestCase):
+    def test_toggle_off_skips_topup(self):
+        from boiler import rolling
+        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2; run2_on = False
+        now = datetime(2026, 11, 28, 17, 30)
+        plan = rolling.new_plan(now.date())
+        rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), now, final=True)
+        rolling.sync_runs(plan, S, "18:30", now)
+        self.assertEqual(plan["runs"][1]["status"], "skipped")

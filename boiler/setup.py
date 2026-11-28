@@ -72,6 +72,7 @@ FIELDS = {
     "run1_pct":           ("parameters", "RUN1_PERCENT", _num(10, 100, True), "run1_pct", False),
     "run2_at":            ("parameters", "RUN2_AT", lambda v: v if v == "" else _hhmm(v), "run2_at", False),
     "run2_topup":         ("parameters", "RUN2_TOPUP", _num(0, 120, True), "run2_topup", False),
+    "run2_on":            ("parameters", "RUN2_ON", lambda v: "True" if v in (True, "True", "true", 1) else "False", "run2_on", False),
     "run2_after_h":       ("parameters", "RUN2_AFTER_H", _num(0.5, 8), "run2_after_h", False),
     "drivers":            ("output", "drivers", _drivers, "driver_names", False),
     "mqtt.host":          ("mqtt", "host", _str(100, HOST), "mqtt_host", False),

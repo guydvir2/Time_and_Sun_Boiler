@@ -250,6 +250,10 @@ details#services[open] #sv{margin-top:10px}
 .hb.p.sq{width:96px;height:96px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;line-height:1.15}
 .hb.p.sq .ico{width:22px;height:22px}.hb.p.sq b{font-size:14px}.hb.p.sq span{font-size:12px;font-weight:500;opacity:.75}
 .xsl .sl{grid-template-columns:60px 1fr 58px;margin-bottom:8px}.xsl .sl:last-child{margin-bottom:0}
+.r2t{display:flex;align-items:center;gap:10px}
+.tgl{position:relative;display:inline-block;width:38px;height:22px;flex:none}.tgl input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.tgl i{position:absolute;inset:0;border-radius:11px;background:var(--line);transition:background .15s}.tgl i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.tgl input:checked+i{background:#1D9E75}.tgl input:checked+i::after{transform:translateX(16px)}.tgl input:focus-visible+i{outline:2px solid var(--water);outline-offset:2px}
 </style></head><body>
 <main>
 <div class="onbar" id="onbar" hidden></div>
@@ -443,10 +447,16 @@ function startOptions(d) {            // 0 = now, then every quarter hour until 
 const inStr = m => m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
 function run2Block(d) {
   const p = d.plan, r2 = p && p.date === d.now.slice(0, 10) ? (p.runs || []).find(r => r.n === 2) : null;
-  const w = h("div", "run2"), hd = h("div", "split"); hd.append(h("span", "v", "Run 2 · top-up"));
-  if (!r2 || r2.status === "skipped" || !r2.minutes) {
-    hd.append(h("span", "k", d.run2_topup ? "not needed today" : "off · set in Settings")); w.append(hd); return w;
+  const w = h("div", "run2"), hd = h("div", "split"), ttl = h("div", "r2t"); ttl.append(h("span", "v", "Run 2 · top-up"));
+  if (d.run2_topup && d.controls.available) {                 /* on/off toggle; minutes and gap stay in Settings */
+    const tg = h("label", "tgl"), cb = h("input"); cb.type = "checkbox"; cb.checked = !!d.run2_on; cb.setAttribute("aria-label", "Run 2 top-up");
+    cb.onchange = async () => { cb.disabled = true; const r = await post("/api/run2", {on: cb.checked}); toast(r.message); $("extra").dataset.key = ""; refresh(); };
+    tg.append(cb, h("i")); ttl.append(tg);
   }
+  hd.append(ttl);
+  if (!d.run2_topup) { hd.append(h("span", "k", "off · set minutes in Settings")); w.append(hd); return w; }
+  if (!d.run2_on) { hd.append(h("span", "k", `off · ${d.run2_topup} min when on`)); w.append(hd); return w; }
+  if (!r2 || r2.status === "skipped" || !r2.minutes) { hd.append(h("span", "k", "not needed today")); w.append(hd); return w; }
   const st = {done: "done", running: "running", missed: "missed", failed: "failed"}[r2.status] || (p.status === "final" ? "" : "estimate");
   hd.append(h("span", "k", st)); w.append(hd);
   const g = h("div", "hrow3"); const cell = (k, v) => { const x = h("div"); x.append(h("div", "k", k), h("div", "v", v)); return x; };
@@ -455,7 +465,7 @@ function run2Block(d) {
 }
 function renderExtra(d) {
   const box = $("extra"), c = d.controls;
-  const p_ = d.plan || {}, key = JSON.stringify([c, d.later, d.now.slice(0, 15), (p_.runs || []).find(r => r.n === 2) || null, p_.status, d.run2_topup]);
+  const p_ = d.plan || {}, key = JSON.stringify([c, d.later, d.now.slice(0, 15), (p_.runs || []).find(r => r.n === 2) || null, p_.status, d.run2_topup, d.run2_on]);
   if (box.dataset.key === key) return; box.dataset.key = key; box.replaceChildren(h("div", "ht", "Extra hot water"));
   try { renderExtraBody(d, box, c); } finally { box.append(run2Block(d)); }
 }

@@ -94,7 +94,7 @@ def sync_runs(plan, s, ready_by, now):
     ran1 = r1["minutes"] if r1["status"] not in ("skipped",) else 0
     r2 = _run(plan, 2)
     if r2["status"] in ("planned", "skipped"):
-        topup = max(0, getattr(s, "run2_topup", 0))
+        topup = max(0, getattr(s, "run2_topup", 0)) if getattr(s, "run2_on", True) else 0
         m2 = max(0, total - ran1)
         if topup and total >= MIN_RUN:                     # top-up mode: fixed reheat after the first showers
             m2 += topup
