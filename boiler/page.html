@@ -14,7 +14,7 @@
   --bg:#DCEAF1; --card:#FBFDFE; --ink:#12324A; --mute:#5E7688; --line:#D3E1E9; --soft:#EEF4F8;
   --sun:#F4B12C; --heat:#E2552F; --water:#1F6E9C; --ok:#2FA36B; --warn:#C98A00; --bad:#D23C2E;
   --deep:#12324A; --deep2:#1D4866; --deeptx:#A9C3D4;
-  --r-lg:24px; --r-sm:12px;
+  --r-lg:8px; --r-sm:5px;
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#0B1A24; --card:#132631; --ink:#E4EDF2; --mute:#8FA6B5; --line:#223947; --soft:#1A2F3C;
@@ -211,6 +211,31 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
 .links a.b-mqtt{color:#660066}.links a.b-tasmota{color:#1FA3EC}.links a.b-homeassistant{color:#18BCF2}
 @media (prefers-color-scheme:dark){.links a.b-mqtt{color:#C77DC7}}
 .via .logo{color:inherit}
+
+/* ---- home, professional look: neutral cards; colour only marks actions (green ready, orange scheduled/needs you, red on) ---- */
+.hc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:10px}
+.hc .k{font-size:12.5px;color:var(--mute)}.hc .v{font-size:14.5px;font-weight:600}
+.hc .grow{flex:1;min-width:0}
+.ht{font-size:15px;font-weight:600;margin-bottom:12px}
+.hbig{display:flex;align-items:baseline;gap:6px;margin:2px 0 2px}.hbig b{font-size:40px;font-weight:600;line-height:1}.hbig span{color:var(--mute)}
+.why{font-size:12.5px;color:var(--mute);margin-bottom:10px}
+.hmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:13.5px;color:var(--mute);margin-bottom:12px}
+.hrow3{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:10px;font-size:14.5px}.hrow3 .v{font-weight:600}
+.hc.act{display:flex;align-items:center;gap:10px;border-left:3px solid var(--warn);border-radius:0 8px 8px 0;padding:12px 16px}
+.hb{font-family:inherit;font-size:14px;font-weight:600;line-height:1;padding:9px 16px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.hb.q{color:var(--mute)}.hb.p{width:100%;padding:12px;background:var(--ink);color:var(--card);border:0}.hb:disabled{opacity:.5}
+.sl{display:grid;grid-template-columns:72px 1fr 64px;align-items:center;gap:10px;margin-bottom:10px}.sl .v{text-align:right;font-size:14px}
+.sl input[type=range]{width:100%;accent-color:var(--ink)}
+.sched{display:flex;align-items:center;gap:10px;border-left:3px solid var(--warn);padding:4px 0 4px 12px}
+.brow{display:flex;align-items:center;gap:8px;font-size:14px}.brow .dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.hc.on .bon{display:flex;align-items:center;gap:10px;border-left:3px solid var(--bad);padding-left:12px}.hc.on .dot{background:var(--bad)}
+.cnt{font-size:32px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.tday{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.tday .split{display:flex;justify-content:space-between;margin-bottom:6px}
+.sbar{display:flex;height:22px;border-radius:4px;overflow:hidden;font-size:12px;font-weight:600}.sbar div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;min-width:52px;padding:0 4px}
+.sbar .a{background:#1F4E79;color:#fff}.sbar .p{background:#4A86C5;color:#fff}.sbar .m{background:#A9C8E8;color:#0B2A45}
+.links a.health{display:inline-flex;width:auto;height:auto;border-radius:5px;color:var(--mute)}.links a.health::after{display:none}.links a.health.red{color:var(--bad)}
+.health{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:5px;padding:5px 10px;background:var(--card)}
+.health i{width:8px;height:8px;border-radius:50%;background:var(--ok)}.health.yellow i{background:var(--warn)}.health.red i{background:var(--bad)}.health.red{color:var(--bad)}
 </style></head><body>
 <main>
 <div class="holdbar" id="holdbar" hidden></div>
@@ -233,8 +258,9 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
 <!-- ============ HOME ============ -->
 <section class="tab" id="t-home">
   <div id="missedbox"></div>
-  <div class="tgrid" id="today"><div class="tl"><div class="lbl">Loading…</div></div></div>
-  <div class="extra" id="extra"></div>
+  <div class="hc" id="today"><div class="tl"><div class="lbl">Loading…</div></div></div>
+  <div class="hc" id="extra"></div>
+  <div class="hc" id="boiler"></div>
   <div id="foot"></div>
 </section>
 
@@ -336,21 +362,14 @@ const fact = (icon, text, cls) => { const d = h("div", cls || ""); d.append(ico(
 let SV = null;
 function renderLinks() {
   const box = $("links"); box.replaceChildren();
-  const rows = (SV && SV.services) || [];
-  const find = f => rows.find(f);
-  const items = [];
-  const mq = find(r => r.name === "MQTT broker");
-  if (mq) items.push(["mqtt", "MQTT broker", mq, "MQTT"]);
-  const plug = find(r => r.name.startsWith("Plug "));
-  if (mq || plug) items.push(["tasmota", "Boiler relay (Tasmota)", plug || {level: "grey", text: "Unknown until MQTT connects"}, "Relay"]);
-  const ha = find(r => r.name === "Home Assistant");
-  if (ha) items.push(["homeassistant", "Home Assistant", ha, "HA"]);
-  if (S) { const c = S.confidence; items.push(["cloud_download", "Weather data", {level: c.level >= 4 ? "green" : c.level === 3 ? "yellow" : "red", text: `Forecast confidence: ${c.label}`}]); }
-  for (const [icon, name, r] of items) {
-    const a = h("a", r.level); a.href = "#settings"; a.title = `${name}: ${r.text}`; a.setAttribute("aria-label", `${name}: ${r.text}`);
-    if (LOGOS[icon]) a.classList.add("b-" + icon);
-    a.append(LOGOS[icon] ? logo(icon) : ico(icon)); box.append(a);
-  }
+  const rows = ((SV && SV.services) || []).filter(r => r.level !== "grey");
+  if (S) { const c = S.confidence; if (c.level < 4) rows.push({name: "Weather", level: c.level === 3 ? "yellow" : "red", text: `Forecast confidence: ${c.label}`}); }
+  const bad = rows.filter(r => r.level === "red"), warn = rows.filter(r => r.level === "yellow");
+  const lvl = bad.length ? "red" : warn.length ? "yellow" : "green", worst = bad[0] || warn[0];
+  const a = h("a", "health " + lvl); a.href = "#settings";
+  a.title = worst ? rows.filter(r => r.level !== "green").map(r => `${r.name}: ${r.text}`).join("\n") : "All systems OK";
+  a.append(h("i"), document.createTextNode(!SV ? "Checking…" : worst ? worst.name + (bad.length + warn.length > 1 ? ` +${bad.length + warn.length - 1}` : "") : "All systems OK"));
+  box.append(a);
 }
 
 /* ---------- today card ---------- */
@@ -359,87 +378,29 @@ function todayForecast(d) {
   return FC && FC.days ? FC.days.find(x => x.date === day) : null;
 }
 function renderToday(d) {
-  const box = $("today"); box.replaceChildren(); box.className = "tgrid";
+  const box = $("today"); box.replaceChildren();
   const p = d.plan, today = d.now.slice(0, 10), fd = todayForecast(d), planToday = p && p.date === today;
-  const kv = (k, v, cls) => { const x = h("div", "kvs"); x.append(h("span", "", k), h("b", cls || "", v)); return x; };
-  const big = (v, unit) => { const n = h("div", "big", String(v)); if (unit) n.append(h("small", "", unit)); return n; };
-
-  /* left: the day's number */
-  const L = h("div", "tl");
-  if (planToday && p.runs && p.minutes != null) {
-    const fin = p.status === "final", r1 = p.runs.find(r => r.n === 1), r2 = p.runs.find(r => r.n === 2);
-    L.append(h("div", "lbl", fin ? (p.minutes ? "Today · final" : "Sun did it today") : "Today · estimate"), big(p.minutes, "min"));
-    if (r1 && r1.status !== "skipped") {
-      if (r1.status === "started") L.append(kv("Run 1 ran", hm(r1.start_at)), kv("Hot since", hm(r1.ready_at), "sun"));
-      else if (r1.status === "missed") L.append(kv("Run 1 missed", hm(r1.start_at), "bad"));
-      else L.append(kv("Starts", hm(r1.start_at)), kv("Hot by", hm(r1.ready_at), "sun"));
-    }
-    if (r2 && r2.status !== "skipped" && r2.minutes > 0)
-      L.append(h("div", "tiny", (r2.status === "started" ? "Top-up ran " : "Top-up ") + `${hm(r2.start_at)} · ${r2.minutes}m`));
-  } else if (planToday && p.start_at) {                       // plan from before the upgrade
-    L.append(h("div", "lbl", "Today"), big(p.minutes, "min"), kv("Starts", hm(p.start_at)), kv("Hot by", hm(p.ready_at), "sun"));
-  } else {
-    L.append(h("div", "lbl", d.auto.enabled ? "Today · expected" : "Paused · would be"), big(fd ? fd.minutes : "–", "min"));
-    if (d.ready_by) L.append(kv("Hot by", d.ready_by, "sun"));
-  }
-
-  /* right: is it on right now */
-  const R = h("div", "tr");
-  if (d.running) {
-    R.classList.add("on");
-    const left = Math.max(1, Math.round((Date.parse(d.running.until) - Date.parse(d.now)) / 60000));
-    const what = {manual: "extra", auto: "daily run", preset: "preset"}[d.running.source] || d.running.source;
-    R.append(h("div", "lbl", `Boiler on · ${what}`), big(left, "min left"), kv("Off at", hm(d.running.until)));
-    const v = viaChip(d, true); if (v) R.append(v);
-    if (d.controls.can_stop) {
-      const st = h("button", "tstop"); st.append(ico("player_stop"), document.createTextNode("Stop"));
-      st.onclick = async () => { if (!confirm("Switch the boiler off now?")) return; st.disabled = true; const r = await post("/api/stop"); toast(r.ok ? "Stopped" : r.message); refresh(); };
-      R.append(st);
-    }
-  } else {
-    const nexts = [...(d.upcoming || []).map(e => ({at: e.at, what: e.what, m: e.minutes}))];
-    if (d.later) nexts.push({at: d.later.at, what: "Extra", m: d.later.minutes});
-    nexts.sort((a, b) => a.at < b.at ? -1 : 1);
-    const nx = nexts.find(e => e.at.slice(0, 10) === today);
-    R.append(h("div", "lbl", "Boiler off"));
-    if (nx) R.append(big(hm(nx.at)), h("div", "tiny", `Next: ${nx.what.replace(/ \(.*\)/, "")}, ${nx.m} min`));
-    else R.append(big("Off"), h("div", "tiny", d.auto.enabled ? "Nothing more today" : "On hold"));
-    const v = viaChip(d); if (v) R.append(v);
-  }
-
-  const t = d.totals.today, parts = [];
-  if (t.auto) parts.push(`auto ${t.auto}`); if (t.preset) parts.push(`preset ${t.preset}`); if (t.manual) parts.push(`extra ${t.manual}`);
-  R.append(h("div", "ran", t.total ? `${t.measured ? "Heated" : "Ran"} today ${t.total} min` + (parts.length > 1 ? ` (${parts.join(", ")})` : "") + ` · ${money(d, t.cost)}` : "Not run yet today"));
-  const pw = d.power;                                  /* measured by the plug's current sensor */
-  if (pw && pw.live) {
-    const L = pw.live, m = pw.today;
-    const now_ = {heating: `Heating now · ${L.watts} W`, tank_hot: "On, no draw (tank hot?)", idle: "Element idle",
-                  switching_on: "Switching on…", switching_off: "Switching off…",
-                  no_draw: "ON but nothing drawn", draw_while_off: `Drawing ${L.watts} W while OFF`,
-                  offline: "Power sensor offline", waiting: "Power sensor: waiting"}[L.state];
-    R.append(h("div", "ran", now_ + (m.kwh ? ` · ${m.kwh} kWh today` : "")));
-    if (L.state === "no_draw" || L.state === "draw_while_off") {
-      const a = h("div", "alert"); a.append(ico("alert_triangle"), h("span", "", L.state === "no_draw"
-        ? "The boiler was switched ON but no current is flowing. Check the heating element and the plug."
-        : "Current is flowing although the relay is OFF. Something else is switching the boiler.")); R.append(a);
-    }
-  }
-
-  /* bottom: weather + confidence */
-  const W = h("div", "tw");
-  const f1 = h("div", "facts"), temps = fd ? fd.hours.map(x => x.t).filter(x => x != null) : [];
-  if (temps.length) f1.append(fact("temperature", `${Math.round(Math.min(...temps))}–${Math.round(Math.max(...temps))}°`));
-  const cc = fd ? fd.mean_clouds : planToday ? p.clouds : null;
-  if (cc != null) f1.append(fact("cloud", `${cc}%`));
-  if (fd) f1.append(fact("sunrise", fd.sunrise, "s"), fact("sunset", fd.sunset, "s"));
-  if (f1.childNodes.length) W.append(f1);
-  const c = d.confidence, fin = planToday && p.status === "final";
-  if (planToday && p.lock_at && !fin) W.append(h("div", "trust", `Final after ${hm(p.lock_at)}`));
-  if (planToday && !fin && p.trail && p.trail.length > 1) W.append(h("div", "trust", "Estimate so far: " + p.trail.slice(-5).map(x => x[1]).join(" → ") + " min"));
-  if (c.warning) { const a = h("div", "alert"); a.append(ico("alert_triangle"), h("span", "", c.warning)); W.append(a); }
-
-  L.append(h("div", "tiny", `Min run ${d.min_run} min`));
-  box.append(L, R, W);
+  const cell = (k, v) => { const x = h("div"); x.append(h("div", "k", k), h("div", "v", v || "–")); return x; };
+  let label, minutes, start = "", stop = "";
+  if (planToday && p.minutes != null) {
+    const fin = p.status === "final", r1 = (p.runs || []).find(r => r.n === 1);
+    label = fin ? (p.minutes ? "Today · final" : "Today · sun did it") : "Today · estimate"; minutes = p.minutes;
+    const r = r1 && r1.status !== "skipped" ? r1 : p.start_at ? p : null;
+    if (r) { start = hm(r.start_at); stop = hm(r.ready_at); if (r.status === "missed") start += " missed"; }
+  } else { label = d.auto.enabled ? "Today · expected" : "On hold · would be"; minutes = fd ? fd.minutes : "–"; }
+  const top = h("div", "k", label), big = h("div", "hbig"); big.append(h("b", "", String(minutes)), h("span", "", "min"));
+  box.append(top, big);
+  if (d.base) box.append(h("div", "why", `${Math.round(d.base.temp)}°C → ${Math.round(d.base.base_min)} min · clouds ${Math.round(d.base.clouds || 0)}% → +${Math.round(d.base.cloud_alpha * 100)}%`));
+  const meta = h("div", "hmeta"), temps = fd ? fd.hours.map(x => x.t).filter(x => x != null) : [];
+  meta.append(h("span", "", temps.length ? `${Math.round(Math.min(...temps))}–${Math.round(Math.max(...temps))}°C` : "–"),
+              h("span", "", fd ? `Clouds ${fd.mean_clouds}%` : planToday && p.clouds != null ? `Clouds ${p.clouds}%` : "–"),
+              h("span", "", fd ? `Sun ${fd.sunrise}–${fd.sunset}` : "–"));
+  const nexts = [...(d.upcoming || []).map(e => ({at: e.at, what: e.what, m: e.minutes}))].filter(e => e.at.slice(0, 10) === today && hm(e.at) !== start);
+  nexts.sort((a, b) => a.at < b.at ? -1 : 1);
+  const nx = nexts[0];
+  const row = h("div", "hrow3"); row.append(cell("Start", start), cell("Stop", stop), cell("Next", nx ? `${nx.what.replace(/ \(.*\)/, "")} ${hm(nx.at)}` : ""));
+  box.append(meta, row);
+  if (planToday && p.status !== "final" && p.lock_at) box.append(h("div", "why", `Final after ${hm(p.lock_at)}`));
 }
 
 const money = (d, v) => `${d.energy.currency}${Number(v || 0).toFixed(2)}`;
@@ -447,17 +408,18 @@ const money = (d, v) => `${d.energy.currency}${Number(v || 0).toFixed(2)}`;
 /* ---------- runs that did not start: ask, never fire late by ourselves ---------- */
 function renderMissed(d) {
   const box = $("missedbox"), items = d.missed || [], c = d.controls;
-  const key = JSON.stringify([items, c.available]); if (box.dataset.key === key) return; box.dataset.key = key; box.replaceChildren();
+  const key = JSON.stringify([items, c.available, d.confidence.warning]); if (box.dataset.key === key) return; box.dataset.key = key; box.replaceChildren();
   for (const m of items) {
-    const card = h("div", "alert"); card.append(ico("alert_triangle"));
-    const t = h("div"); t.append(h("b", "", `${m.label} did not start`), h("div", "tiny", `Planned ${m.minutes} min at ${hm(m.planned_at)}. Heat now?`)); card.append(t);
+    const card = h("div", "hc act"), t = h("div", "grow");
+    t.append(h("div", "v", `${m.label} missed`), h("div", "k", `Was due ${hm(m.planned_at)} · ${m.minutes} min`)); card.append(t);
     if (c.available) {
-      const go = h("button", "btn sm go", `Heat ${m.minutes} min now`), no = h("button", "btn ghost sm", "Skip");
+      const go = h("button", "hb", "Heat now"), no = h("button", "hb q", "Skip");
       const send = async a => { go.disabled = no.disabled = true; const r = await post("/api/missed", {id: m.id, action: a}); toast(r.message); box.dataset.key = ""; refresh(); };
-      go.onclick = () => send("fire"); no.onclick = () => send("skip"); card.append(go, no);
-    } else card.append(h("div", "tiny", "No boiler connection is set up."));
+      go.onclick = () => send("fire"); no.onclick = () => send("skip"); card.append(no, go);
+    }
     box.append(card);
   }
+  if (d.confidence.warning) { const w = h("div", "hc act"); w.append(h("div", "k", d.confidence.warning)); box.append(w); }
 }
 
 /* ---------- extra hot water ---------- */
@@ -467,48 +429,75 @@ function startOptions(d) {            // 0 = now, then every quarter hour until 
   const t = new Date(d.now), m0 = t.getHours() * 60 + t.getMinutes(), first = Math.ceil((m0 + 5) / 15) * 15;
   const out = [null]; for (let m = first; m <= 23 * 60 + 45; m += 15) out.push(m); return out;
 }
+const inStr = m => m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
 function renderExtra(d) {
   const box = $("extra"), c = d.controls;
-  const pl = d.power && d.power.live, relay = pl && pl.relay, isOn = relay ? relay === "ON" : !!d.running;
-  const key = JSON.stringify([c, d.later, d.now.slice(0, 15), isOn, pl && pl.state]);
-  if (box.dataset.key === key) return; box.dataset.key = key; box.replaceChildren(h("h2", "", "Extra hot water"));
-  const sw = h("div", "swrow"), swb = h("button", "swbtn" + (isOn ? " off" : ""));
-  const sub_ = !isOn ? "" : pl && pl.state === "heating" ? `Heating · ${pl.watts} W` : pl && pl.state === "tank_hot" ? "No draw (tank hot?)" : d.running ? `until ${hm(d.running.until)}` : "";
-  sw.append(h("span", "swdot " + (isOn ? "on" : "off")), h("b", "", isOn ? "ON" : "OFF"), h("span", "grow", sub_), swb);
-  if (!c.available) { box.append(h("div", "note", "View-only: no boiler connection is set up.")); return; }
+  const key = JSON.stringify([c, d.later, d.now.slice(0, 15)]);
+  if (box.dataset.key === key) return; box.dataset.key = key; box.replaceChildren(h("div", "ht", "Extra hot water"));
+  if (!c.available) { box.append(h("div", "k", "View only: no boiler connection is set up.")); return; }
+  if (d.later) {                                            /* scheduled: the form is replaced by the booking */
+    const r = h("div", "sched"), t = h("div", "grow");
+    t.append(h("div", "v", `Scheduled ${hm(d.later.at)} · ${d.later.minutes} min`), h("div", "k", `Starts in ${inStr(Math.max(0, Math.round((Date.parse(d.later.at) - Date.parse(d.now)) / 60000)))}`));
+    const x = h("button", "hb q", "Cancel"); x.onclick = async () => { x.disabled = true; const r_ = await post("/api/later/cancel"); toast(r_.message); box.dataset.key = ""; refresh(); };
+    r.append(t, x); box.append(r); return;
+  }
   const opts = startOptions(d); EX.start = Math.min(EX.start, opts.length - 1); EX.dur = Math.min(EX.dur, c.max_minutes);
-  const mk = (label, inp, val) => { const w = h("div", "ctl"), r = h("div", "row2"); r.append(h("span", "", label), val); w.append(r, inp); return w; };
-  const dv = h("b"), di = h("input"); Object.assign(di, {type: "range", min: 5, max: c.max_minutes, step: 5, value: EX.dur}); di.setAttribute("aria-label", "How long");
-  const sv = h("b"), si = h("input"); Object.assign(si, {type: "range", min: 0, max: opts.length - 1, step: 1, value: EX.start}); si.setAttribute("aria-label", "Start time");
-  const go = h("button", "heat"), gl = h("span");
-  go.append(ico("flame"), gl);
-  const fmt = m => m == null ? "Now" : pad2(Math.floor(m / 60)) + ":" + pad2(m % 60);
+  const now = mins(d.now), fmt = m => pad2(Math.floor(m / 60)) + ":" + pad2(m % 60);
+  const line = (label, inp, val) => { const w = h("div", "sl"); w.append(h("span", "k", label), inp, val); return w; };
+  const dv = h("span", "v"), di = h("input"); Object.assign(di, {type: "range", min: 5, max: c.max_minutes, step: 5, value: EX.dur}); di.setAttribute("aria-label", "Duration");
+  const sv = h("span", "v"), si = h("input"); Object.assign(si, {type: "range", min: 0, max: opts.length - 1, step: 1, value: EX.start}); si.setAttribute("aria-label", "Start in");
+  const go = h("button", "hb p");
   const upd = () => {
-    EX.dur = +di.value; EX.start = +si.value;
-    di.style.setProperty("--p", ((EX.dur - 5) / Math.max(1, c.max_minutes - 5) * 100) + "%");
-    si.style.setProperty("--p", (EX.start / Math.max(1, opts.length - 1) * 100) + "%");
-    dv.textContent = EX.dur + " min"; sv.textContent = fmt(opts[EX.start]);
-    gl.textContent = `Heat ${EX.dur} min ` + (opts[EX.start] == null ? "now" : "at " + fmt(opts[EX.start]));
-    swb.textContent = isOn ? "Turn OFF" : `Turn ON · ${EX.dur} min`;
+    EX.dur = +di.value; EX.start = +si.value; const at = opts[EX.start];
+    dv.textContent = EX.dur + " min"; sv.textContent = at == null ? "now" : `${fmt(at)}`; sv.title = at == null ? "" : "in " + inStr(at - now);
+    go.textContent = at == null ? `Start now · ${EX.dur} min` : `Start at ${fmt(at)} · ${EX.dur} min`;
   };
   di.oninput = si.oninput = upd; upd();
   go.onclick = async () => {
-    const at = opts[EX.start]; const on = d.running && at == null ? ` It is already on until ${hm(d.running.until)}; this restarts the timer.` : "";
-    if (at == null && !confirm(`Heat for ${EX.dur} minutes now?${on}`)) return;
+    const at = opts[EX.start];
+    if (at == null && d.running && !confirm(`It is already on until ${hm(d.running.until)}. Restart the timer with ${EX.dur} min?`)) return;
     go.disabled = true; const r = await post("/api/run", at == null ? {minutes: EX.dur} : {minutes: EX.dur, at: fmt(at)});
     toast(r.message); go.disabled = false; box.dataset.key = ""; refresh();
   };
-  swb.onclick = async () => {
-    if (isOn && !confirm("Switch the boiler off now?")) return;
-    swb.disabled = true; const r = isOn ? await post("/api/stop") : await post("/api/run", {minutes: EX.dur});
-    toast(r.ok ? (isOn ? "Switched off" : r.message) : r.message); box.dataset.key = ""; refresh();
-  };
-  box.append(sw, mk("How long", di, dv), mk("Start", si, sv), go);
-  if (d.later) {
-    const pnd = h("div", "pending"); pnd.append(h("span", "", `Set: ${d.later.minutes} min at ${hm(d.later.at)}`));
-    const x = h("button", "btn ghost sm", "Cancel"); x.onclick = async () => { const r = await post("/api/later/cancel"); toast(r.message); box.dataset.key = ""; refresh(); };
-    pnd.append(x); box.append(pnd);
+  box.append(line("Duration", di, dv), line("Start", si, sv), go);
+}
+
+/* ---------- boiler: on/off with a live counter, and today's on-time ---------- */
+let ON_SINCE = null;
+setInterval(() => { const e = $("oncnt"); if (!e || !ON_SINCE) return; const s_ = Math.max(0, Math.round((Date.now() - ON_SINCE) / 1000));
+  e.textContent = s_ >= 3600 ? `${Math.floor(s_ / 3600)}:${pad2(Math.floor(s_ / 60) % 60)}:${pad2(s_ % 60)}` : `${Math.floor(s_ / 60)}:${pad2(s_ % 60)}`; }, 1000);
+function renderBoiler(d) {
+  const box = $("boiler"); box.replaceChildren(); box.className = "hc";
+  const pl = d.power && d.power.live, relay = pl && pl.relay, run = d.running;
+  const isOn = relay ? relay === "ON" : !!run;
+  const skew = Date.now() - Date.parse(d.now);                 /* server clock vs this device */
+  const via = {mqtt_tasmota: "via MQTT", homeassistant: "via Home Assistant", dryrun: "test mode"}[(d.drivers || [])[0]] || "";
+  if (!isOn) {
+    ON_SINCE = null;
+    const r = h("div", "brow"); r.append(h("i", "dot"), h("span", "v", "Boiler off"), h("span", "k", via ? "· " + via : "")); box.append(r);
+  } else {
+    box.classList.add("on");
+    const what = run ? ({manual: "extra hot water", auto: "daily run", preset: "preset"}[run.source] || run.source) : "switched on outside the app";
+    const since = run ? Date.parse(run.until) - run.minutes * 60000 : pl && pl.relay_since ? Date.parse(pl.relay_since) : null;
+    ON_SINCE = since ? since + skew : null;
+    const L = h("div", "grow"), t = h("div", "brow"); t.append(h("i", "dot"), h("span", "", "Boiler on · " + what));
+    const cnt = h("div", "cnt", ON_SINCE ? "0:00" : "ON"); cnt.id = "oncnt";
+    const left = run ? `${Math.max(1, Math.round((Date.parse(run.until) - Date.parse(d.now)) / 60000))} min left · off at ${hm(run.until)}` : "No timer";
+    const ps = pl ? {heating: `heating ${pl.watts} W`, tank_hot: "no draw (tank hot?)", switching_on: "switching on…", no_draw: "ON but no current", draw_while_off: `drawing ${pl.watts} W while OFF`}[pl.state] : "";
+    L.append(t, cnt, h("div", "k", left + (ps ? " · " + ps : "")));
+    const top = h("div", "bon"); top.append(L);
+    if (d.controls.can_stop || d.controls.available) {
+      const st = h("button", "hb", "Stop");
+      st.onclick = async () => { if (!confirm("Switch the boiler off now?")) return; st.disabled = true; const r = await post("/api/stop"); toast(r.ok ? "Stopped" : r.message); refresh(); };
+      top.append(st);
+    }
+    box.append(top);
   }
+  const t = d.totals.today, seg = [["Auto", t.auto, "a"], ["Preset", t.preset, "p"], ["Manual", t.manual, "m"]].filter(x => x[1] > 0);
+  const foot = h("div", "tday"), hd = h("div", "split"); hd.append(h("span", "k", "On today"), h("span", "v", t.total ? `${t.total} min · ${money(d, t.cost)}` : "Not yet"));
+  foot.append(hd);
+  if (seg.length) { const bar = h("div", "sbar"); for (const [n, v, c] of seg) { const x = h("div", c, `${n} ${v}`); x.style.flex = String(v); bar.append(x); } foot.append(bar); }
+  box.append(foot);
 }
 
 /* ---------- on hold: seen by everyone; the switch itself is admin-only, at the bottom of Settings ---------- */
@@ -947,7 +936,7 @@ async function refresh() {
     const r = await fetch("/api/status", {cache: "no-store"}); if (!r.ok) throw 0; const d = await r.json(); S = d;
     if ((d.controls.needs_setup || !d.controls.password_set) && !WIZ_SEEN && location.hash !== "#setup") { WIZ_SEEN = true; location.hash = "#setup"; }
     const fh = $("fullheat"); if (fh && !fh.dataset.ok) fullHeat(fh);
-    renderVer(d); renderToday(d); renderMissed(d); renderExtra(d); renderFoot(d); renderLinks(); renderNext(d); renderHistory(d); renderForecast();
+    renderVer(d); renderToday(d); renderMissed(d); renderExtra(d); renderBoiler(d); renderFoot(d); renderLinks(); renderNext(d); renderHistory(d); renderForecast();
   } catch (e) { const t = $("today"); t.replaceChildren(h("div", "tl")); t.firstChild.append(h("div", "lbl", "Can't reach the boiler service")); }
 }
 async function refreshForecast() { try { FC = await (await fetch("/api/forecast", {cache: "no-store"})).json(); } catch (e) { FC = {error: "Forecast unavailable"}; } if (S) { renderToday(S); renderForecast(); } }

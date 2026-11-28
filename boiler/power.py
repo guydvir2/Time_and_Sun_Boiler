@@ -253,7 +253,8 @@ class PowerMonitor:
             else:
                 state = "idle"
         return {"state": state, "watts": None if r["watts"] is None else round(r["watts"]), "relay": relay,
-                "age_s": None if age is None else round(age)}
+                "age_s": None if age is None else round(age),
+                "relay_since": self.relay_since.isoformat(timespec="seconds") if self.relay_since else None}
 
 
 def read_log(s):
