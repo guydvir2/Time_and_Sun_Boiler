@@ -47,6 +47,7 @@ class PowerMonitor:
         self.relay = None                                # "ON" / "OFF" / None
         self.relay_since = None                          # when WE saw it change (None = state known only from start-up)
         self.drew = False                                # any real draw since the relay last went ON
+        self.on_since = None                             # for display: when the relay went ON (kept across restarts)
         self.lwt = None
         self.first_seen = None
         self._sess = None                                # open session: {start, last, last_w, kwh, peak}
@@ -153,6 +154,25 @@ class PowerMonitor:
                 self.relay = new
                 self.relay_since = None if first else datetime.now()      # start-up: we do not know since when
                 self.drew = False
+                self._remember_on(new, first)
+
+    def _remember_on(self, new, first):
+        """Keep 'ON since' in the state file, so a restart while the boiler is ON still shows how long it has been on."""
+        from .state import _read_state, _update
+        try:
+            saved = _read_state(self.s).get("relay") or {}
+            if new != "ON":
+                self.on_since = None
+            elif first and saved.get("state") == "ON" and saved.get("since"):
+                self.on_since = datetime.fromisoformat(saved["since"])   # was already ON before we (re)started
+            elif first:
+                self.on_since = None                                       # ON, but since when is unknown
+            else:
+                self.on_since = self.relay_since
+            if not first or saved.get("state") != new:
+                _update(self.s, relay={"state": new, "since": self.on_since.isoformat(timespec="seconds") if self.on_since else None})
+        except Exception as ex:
+            print(f"⚠️  Could not keep relay state: {ex}")
 
     def _since_switch(self, now):
         """Seconds since the relay was switched, or None if unknown / long ago."""
@@ -254,7 +274,7 @@ class PowerMonitor:
                 state = "idle"
         return {"state": state, "watts": None if r["watts"] is None else round(r["watts"]), "relay": relay,
                 "age_s": None if age is None else round(age),
-                "relay_since": self.relay_since.isoformat(timespec="seconds") if self.relay_since else None}
+                "relay_since": self.on_since.isoformat(timespec="seconds") if self.on_since else None}
 
 
 def read_log(s):
@@ -335,7 +355,10 @@ def apply_measured(s, t, now, monitor):
             rows.append(row)
             continue
         com, meas = sum(row[k] for k in ("auto", "preset", "manual")), m["minutes"]
-        new = {k: round(row[k] * meas / com) for k in ("auto", "preset", "manual")} if com else {"auto": 0, "preset": 0, "manual": meas}
+        if meas >= com:                  # ran longer than the app commanded: the rest was switched outside the app -> manual
+            new = {"auto": row["auto"], "preset": row["preset"], "manual": row["manual"] + meas - com}
+        else:                            # ran less (thermostat cut off): scale the app's runs down
+            new = {k: round(row[k] * meas / com) for k in ("auto", "preset", "manual")}
         rows.append({**row, **new, "measured": True})
     for r in rows:                       # cost is always duration x kW x price (simple), on the measured minutes
         r["kwh"] = round(sum(r[k] for k in ("auto", "preset", "manual")) / 60 * s.boiler_kw, 2)
