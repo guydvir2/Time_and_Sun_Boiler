@@ -137,3 +137,29 @@ class TopUpToggle(unittest.TestCase):
         rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), now, final=True)
         rolling.sync_runs(plan, S, "18:30", now)
         self.assertEqual(plan["runs"][1]["status"], "skipped")
+
+
+class Run2NotHoursLate(unittest.TestCase):
+    def test_editing_after_hot_by_does_not_start_now(self):
+        """Saving run 2 at 22:00 for a 21:00 hot-by must not slide the start to 22:00 (it fired straight away)."""
+        from boiler import rolling
+        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 25; run2_after_h = 2; run2_on = True
+        plan = rolling.new_plan(date(2026, 11, 28))
+        rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), datetime(2026, 11, 28, 17, 0), final=True)
+        rolling.sync_runs(plan, S, "18:30", datetime(2026, 11, 28, 17, 0))
+        plan["runs"][0]["status"] = "done"
+        now = datetime(2026, 11, 28, 22, 0)
+        rolling.sync_runs(plan, S, "18:30", now)
+        r2 = plan["runs"][1]
+        self.assertLess(datetime.fromisoformat(r2["start_at"]), now - timedelta(minutes=30))   # engine sees it as missed -> asks
+
+    def test_slightly_late_still_runs(self):
+        from boiler import rolling
+        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 25; run2_after_h = 2; run2_on = True
+        plan = rolling.new_plan(date(2026, 11, 28))
+        rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), datetime(2026, 11, 28, 17, 0), final=True)
+        rolling.sync_runs(plan, S, "18:30", datetime(2026, 11, 28, 17, 0))
+        plan["runs"][0]["status"] = "done"
+        now = datetime(2026, 11, 28, 20, 50)                     # hot-by not passed yet: start now
+        rolling.sync_runs(plan, S, "18:30", now)
+        self.assertEqual(plan["runs"][1]["start_at"], "2026-11-28T20:50")

@@ -109,8 +109,13 @@ def sync_runs(plan, s, ready_by, now):
         elif topup:
             at = max(at, r1_end + timedelta(hours=getattr(s, "run2_after_h", 2)))
         at = max(at, r1_end)
-        if final:
-            at = max(at, now)
+        if final and at < now:
+            # Only slide to 'now' when the plan itself made it late (run 1 or the decision ran past the time).
+            # When run 2's own clock time has passed (e.g. settings edited at 22:00 for a 21:00 run), keep that
+            # time: the engine then treats it as missed and asks, it never fires by itself hours late.
+            user_time_passed = s.run2_at and datetime.combine(now.date(), time(*(int(x) for x in s.run2_at.split(":")))) < now
+            if not user_time_passed:
+                at = now
         r2["start_at"], r2["ready_at"] = _iso(at), _iso(at + timedelta(minutes=m2))
         r2["status"] = "planned" if m2 >= MIN_RUN else "skipped"
     return plan

@@ -260,6 +260,7 @@ header{min-width:0}.brand{min-width:0;flex:1 1 auto}.brand svg{flex:none}.ver{mi
 @media (max-width:520px){.brand{font-size:19px;gap:8px}.ver{max-width:120px}.health.green span{display:none}.links a.health.green{padding:6px 8px}}
 html,body{overflow-x:hidden}
 h3.sub{font-size:14px;font-weight:600;margin:14px 0 6px}.r2set{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px}
+.r2head{margin-top:14px}.r2head h3.sub{margin:0}#r2-fields.off{opacity:.4;pointer-events:none}
 .r2set input{margin-left:6px;padding:7px 9px;border:1px solid var(--line);border-radius:5px;background:var(--soft);color:var(--ink);font:inherit;width:90px}.r2set input[type=time]{width:130px}
 </style></head><body>
 <main>
@@ -293,14 +294,11 @@ h3.sub{font-size:14px;font-weight:600;margin:14px 0 6px}.r2set{display:flex;gap:
 <section class="tab" id="t-schedule">
   <div class="card"><h2>Coming up</h2><div id="next"></div></div>
   <div class="card"><h2>Daily runs</h2>
-    <div class="note" id="decide-note"></div>
     <h3 class="sub">Run 1 · sun-based</h3>
-    <label class="radio"><input type="radio" name="rb" value="asap" id="rb-asap"> Start as soon as it is decided</label>
-    <label class="radio"><input type="radio" name="rb" value="time" id="rb-time"> Have the water hot by <input type="time" id="rb-at" value="18:30"></label>
-    <div class="note">The engine works out the minutes, then starts early enough to finish at that time. A time earlier than the decision means the next morning.</div>
-    <h3 class="sub">Run 2 · top-up after the first showers</h3>
-    <div class="r2set"><label>Minutes <input type="number" id="r2-min" min="0" max="120" step="5"></label><label>Hot by <input type="time" id="r2-at"></label></div>
-    <div class="note">A fixed reheat, whatever the weather. 0 = off. Skipped on days the sun did it all. On/off also from Home.</div>
+    <label class="radio"><input type="radio" name="rb" value="asap" id="rb-asap"> As soon as decided</label>
+    <label class="radio"><input type="radio" name="rb" value="time" id="rb-time"> Hot by <input type="time" id="rb-at" value="18:30"></label>
+    <div class="split r2head"><h3 class="sub">Run 2 · top-up</h3><label class="tgl"><input type="checkbox" id="r2-on" aria-label="Run 2 on"><i></i></label></div>
+    <div class="r2set" id="r2-fields"><label>Minutes <input type="number" id="r2-min" min="5" max="120" step="5"></label><label>Hot by <input type="time" id="r2-at"></label></div>
   </div>
   <div class="card"><div class="split"><h2 style="margin:0">Presets<small>extra timed runs</small></h2><button class="btn sm" id="add">Add preset</button></div>
     <div id="presets"></div>
@@ -629,14 +627,16 @@ async function refreshServices() {
 /* ---------- schedule tab ---------- */
 async function loadSchedule() {
   try { SCH = await (await fetch("/api/schedule", {cache: "no-store"})).json(); } catch (e) { toast("Can't load the schedule"); return; }
-  SCH.run2 = {minutes: SCH.run2_topup || 0, ready_at: SCH.run2_at || ""};
+  SCH.run2 = {on: !!SCH.run2_on && (SCH.run2_topup || 0) > 0, minutes: SCH.run2_topup || 25, ready_at: SCH.run2_at || "21:00"};
   SCH0 = JSON.stringify([SCH.schedule, SCH.run2]); renderSchedule();
 }
 function renderSchedule() {
   const sc = SCH.schedule, c = SCH.controls;
-  $("decide-note").textContent = "Every hour the app re-estimates today's minutes from the weather; the number is final after sunset.";
+  const r2show = () => $("r2-fields").classList.toggle("off", !SCH.run2.on);
+  $("r2-on").checked = SCH.run2.on; r2show();
+  $("r2-on").onchange = () => { SCH.run2.on = $("r2-on").checked; r2show(); dirty(false); };
   $("r2-min").value = SCH.run2.minutes; $("r2-at").value = SCH.run2.ready_at || "21:00";
-  $("r2-min").oninput = () => { SCH.run2.minutes = Math.max(0, Math.min(120, +$("r2-min").value || 0)); if (!SCH.run2.ready_at) SCH.run2.ready_at = $("r2-at").value; dirty(false); };
+  $("r2-min").oninput = () => { SCH.run2.minutes = Math.max(5, Math.min(120, +$("r2-min").value || 0)); dirty(false); };
   $("r2-at").oninput = () => { SCH.run2.ready_at = $("r2-at").value; dirty(false); };
   $("rb-asap").checked = !sc.ready_by; $("rb-time").checked = !!sc.ready_by; if (sc.ready_by) $("rb-at").value = sc.ready_by;
   $("rb-asap").onchange = () => { sc.ready_by = ""; dirty(); };

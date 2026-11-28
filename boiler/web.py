@@ -358,7 +358,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(502, {"results": [], "error": f"City search unavailable ({type(e).__name__})"})
         elif path == "/api/schedule":
             self._json(200, {"schedule": schedule.load(c.s), "max_minutes": c.s.max_manual_minutes,
-                             "run1_pct": c.s.run1_pct, "run2_at": c.s.run2_at, "run2_topup": c.s.run2_topup,
+                             "run1_pct": c.s.run1_pct, "run2_at": c.s.run2_at, "run2_topup": c.s.run2_topup, "run2_on": c.s.run2_on,
                              "controls": self._controls()})
         elif path == "/api/forecast":
             self._json(200, c.forecast())
@@ -572,7 +572,10 @@ class _Handler(BaseHTTPRequestHandler):
             r2 = body.get("run2")
             if r2 is not None:                                # run 2 lives next to run 1 in the UI, in settings.json on disk
                 from . import setup
-                cleaned = setup.clean({"run2_topup": r2.get("minutes", 0), "run2_at": r2.get("ready_at", "")})
+                fields = {"run2_topup": r2.get("minutes", 0), "run2_at": r2.get("ready_at", "")}
+                if "on" in r2:
+                    fields["run2_on"] = bool(r2["on"])
+                cleaned = setup.clean(fields)
                 setup.save(s, cleaned)
                 self.ctx.settings_changed()
                 s = self.ctx.s
