@@ -23,6 +23,7 @@ from .state import (mark_pulse_check, load_last_update, load_attempt, load_runni
                     record_weather, save_later, clear_later, load_later)
 from . import confidence
 from .activity import log_event, read_events
+from .drivers import tasmota_if_defined
 from . import power as power_mod
 from .drivers import start_boiler, REGISTRY
 from . import runs, schedule, missed as missed_mod, updates
@@ -298,7 +299,7 @@ class _Handler(BaseHTTPRequestHandler):
         c = self.ctx
         return {"available": bool(c.drivers), "password_set": c.auth.enabled, "needs_setup": c.s.needs_setup,
                 "logged_in": c.auth.valid(self._token()), "max_minutes": c.s.max_manual_minutes,
-                "can_stop": any(d.supports_stop for d in c.drivers)}
+                "can_stop": any(d.supports_stop for d in c.drivers) or tasmota_if_defined(c.s) is not None}
 
     # -- GET
     def do_GET(self):
@@ -598,6 +599,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _stop(self):
         c, s = self.ctx, self.ctx.s
         capable = [d for d in c.drivers if d.supports_stop]
+        tas = tasmota_if_defined(s)                      # HA cannot switch off: use the plug over MQTT when it is set up
+        if tas and not any(d.name == "mqtt_tasmota" for d in capable):
+            capable.append(tas)
         if not capable:
             return self._json(501, {"ok": False, "message": "None of the active drivers can stop the boiler"})
         for d in capable:

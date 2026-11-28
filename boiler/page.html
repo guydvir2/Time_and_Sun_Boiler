@@ -497,7 +497,7 @@ function renderBoiler(d) {
     const ps = pl ? {heating: `heating ${pl.watts} W`, tank_hot: "no draw (tank hot?)", switching_on: "switching on…", no_draw: "ON but no current", draw_while_off: `drawing ${pl.watts} W while OFF`}[pl.state] : "";
     L.append(t, cnt, h("div", "k", left + (ps ? " · " + ps : "")));
     const top = h("div", "bon"); top.append(L);
-    if (d.controls.can_stop || d.controls.available) {
+    if (d.controls.can_stop) {
       const st = h("button", "hb", "Stop");
       st.onclick = async () => { if (!confirm("Switch the boiler off now?")) return; st.disabled = true; const r = await post("/api/stop"); toast(r.ok ? "Stopped" : r.message); refresh(); };
       top.append(st);
@@ -505,7 +505,7 @@ function renderBoiler(d) {
     box.append(top);
     const c2 = h("b", "", ON_SINCE ? "" : "ON"); c2.id = "oncnt2";
     ob.append(h("i", "pulse"), h("span", "", "Boiler ON"), c2, h("span", "", run ? `· ${Math.max(1, Math.round((Date.parse(run.until) - Date.parse(d.now)) / 60000))} min left` : "· no timer"));
-    if (d.controls.can_stop || d.controls.available) {
+    if (d.controls.can_stop) {
       const sb = h("button", "", "Stop");
       sb.onclick = async () => { if (!confirm("Switch the boiler off now?")) return; sb.disabled = true; const r = await post("/api/stop"); toast(r.ok ? "Stopped" : r.message); refresh(); };
       ob.append(sb);
