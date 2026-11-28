@@ -19,6 +19,14 @@ UPDATER_URL = os.environ.get("UPDATER_URL", "http://host.docker.internal:8099") 
 
 _lock = threading.Lock()
 _cache = {"at": 0.0, "branches": None}
+_commits = {}                  # sha -> {'date','message'}: a commit never changes, so ask GitHub only once per sha
+
+
+class RateLimited(Exception):
+    """GitHub's anonymous limit (60 calls/hour) is used up."""
+    def __init__(self, reset_at):
+        super().__init__("rate limited")
+        self.reset_at = reset_at
 
 
 def running():
@@ -30,24 +38,36 @@ def running():
 
 
 def _get(path):
-    r = requests.get(f"https://api.github.com/repos/{REPO}/{path}", timeout=8,
-                     headers={"Accept": "application/vnd.github+json", "User-Agent": "boilermind-update-check"})
+    hd = {"Accept": "application/vnd.github+json", "User-Agent": "boilermind-update-check"}
+    tok = os.environ.get("GITHUB_TOKEN", "")              # optional: raises the limit from 60 to 5000 calls/hour
+    if tok:
+        hd["Authorization"] = f"Bearer {tok}"
+    r = requests.get(f"https://api.github.com/repos/{REPO}/{path}", timeout=8, headers=hd)
+    if r.status_code in (403, 429) and r.headers.get("X-RateLimit-Remaining") == "0":
+        try:
+            reset = time.localtime(int(r.headers.get("X-RateLimit-Reset", "0")))
+            raise RateLimited(time.strftime("%H:%M", reset))
+        except ValueError:
+            raise RateLimited("")
     r.raise_for_status()
     return r.json()
 
 
 def fetch_branches():
-    """[{'name','sha','date','message'}] for every branch (one GitHub call for the list + one per branch)."""
+    """[{'name','sha','date','message'}] for every branch. One GitHub call for the list, plus one per commit
+    not seen before (commits are remembered), so a repeat check usually costs a single call."""
     out = []
     for b in _get(f"branches?per_page={MAX_BRANCHES}"):
-        item = {"name": b["name"], "sha": b["commit"]["sha"], "date": "", "message": ""}
-        try:
-            c = _get(f"commits/{item['sha']}")["commit"]
-            item["date"] = (c.get("committer") or {}).get("date", "")
-            item["message"] = (c.get("message") or "").split("\n")[0][:90]
-        except (requests.RequestException, KeyError, ValueError):
-            pass                                          # keep the branch, just without date/message
-        out.append(item)
+        sha = b["commit"]["sha"]
+        if sha not in _commits:
+            try:
+                c = _get(f"commits/{sha}")["commit"]
+                _commits[sha] = {"date": (c.get("committer") or {}).get("date", ""), "message": (c.get("message") or "").split("\n")[0][:90]}
+            except RateLimited:
+                raise
+            except (requests.RequestException, KeyError, ValueError):
+                pass                                      # keep the branch, just without date/message
+        out.append({"name": b["name"], "sha": sha, "date": "", "message": "", **_commits.get(sha, {})})
     return out
 
 
@@ -80,9 +100,18 @@ def summarize(branches, run):
 
 def check(refresh=False):
     with _lock:
+        note = ""
         if refresh or _cache["branches"] is None or time.time() - _cache["at"] > CACHE_SECONDS:
-            _cache["branches"], _cache["at"] = fetch_branches(), time.time()
-        return summarize(_cache["branches"], running())
+            try:
+                _cache["branches"], _cache["at"] = fetch_branches(), time.time()
+            except RateLimited as e:
+                when = f" Try again after {e.reset_at}." if e.reset_at else " Try again in an hour."
+                if _cache["branches"] is None:
+                    return {"ok": False, "message": "GitHub's limit of 60 checks per hour is used up." + when}
+                note = f" (GitHub limit reached: list from {time.strftime('%H:%M', time.localtime(_cache['at']))}.{when})"
+        r = summarize(_cache["branches"], running())
+        r["text"] += note
+        return r
 
 
 # ---- one-click update: ask the host updater service (the app itself has no Docker access) ----
@@ -103,6 +132,9 @@ def start_update(branch):
         if _cache["branches"] is None or time.time() - _cache["at"] > 60:
             try:
                 _cache["branches"], _cache["at"] = fetch_branches(), time.time()
+            except RateLimited as e:                         # use the last list we have
+                if _cache["branches"] is None:
+                    return False, "GitHub's limit of 60 checks per hour is used up." + (f" Try again after {e.reset_at}." if e.reset_at else "")
             except requests.RequestException as e:
                 return False, f"Could not reach GitHub ({type(e).__name__})"
         found = next((b for b in _cache["branches"] if b["name"] == branch), None)

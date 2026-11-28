@@ -40,3 +40,29 @@ def test_same_flag_and_no_update_when_on_latest(monkeypatch):
     monkeypatch.setattr(updates, "_updater", lambda *a, **k: called.append(a))
     ok, msg = updates.start_update("feature/open-controls")
     assert not ok and "Nothing to update" in msg and not called            # the updater is never asked
+
+
+def test_rate_limit_keeps_last_list(monkeypatch):
+    import time as _t
+    updates._cache.update(at=_t.time() - 9999, branches=list(B))
+    def boom(path):
+        raise updates.RateLimited("19:45")
+    monkeypatch.setattr(updates, "_get", boom)
+    r = updates.check(refresh=True)
+    assert r["ok"] and "limit" in r["text"] and "19:45" in r["text"]
+    updates._cache.update(at=0.0, branches=None)
+    r = updates.check(refresh=True)
+    assert not r["ok"] and "19:45" in r["message"]
+
+
+def test_commits_are_remembered(monkeypatch):
+    calls = []
+    def fake(path):
+        calls.append(path)
+        if path.startswith("branches"):
+            return [{"name": "v2", "commit": {"sha": "f" * 40}}]
+        return {"commit": {"committer": {"date": "2026-11-28T10:00:00Z"}, "message": "x"}}
+    monkeypatch.setattr(updates, "_get", fake)
+    updates._commits.clear()
+    updates.fetch_branches(); updates.fetch_branches()
+    assert sum(1 for c in calls if c.startswith("commits/")) == 1
