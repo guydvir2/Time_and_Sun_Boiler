@@ -9,6 +9,8 @@ The day's minutes are split in two runs:
          With a 'ready by' it may start before the lock, on the estimate of that moment.
   run 2  the rest, at run2_at (never before the lock). It also tops up whatever run 1 missed because it
          started on an estimate that later went up.
+         Top-up mode (run2_topup > 0): run 2 is a fixed top-up of run2_topup minutes (plus any rest of the day),
+         run2_after_h hours after run 1 ends, to reheat after the first showers. Skipped on days the sun did it all.
 Neither run is longer than the max per run.
 """
 from datetime import datetime, time, timedelta
@@ -92,11 +94,17 @@ def sync_runs(plan, s, ready_by, now):
     ran1 = r1["minutes"] if r1["status"] not in ("skipped",) else 0
     r2 = _run(plan, 2)
     if r2["status"] in ("planned", "skipped"):
-        m2 = min(max(0, total - ran1), cap)
+        topup = max(0, getattr(s, "run2_topup", 0))
+        m2 = max(0, total - ran1)
+        if topup and total >= MIN_RUN:                     # top-up mode: fixed reheat after the first showers
+            m2 += topup
+        m2 = min(m2, cap)
         r2["minutes"] = m2
         r1_end = datetime.fromisoformat(r1["ready_at"]) if r1.get("ready_at") else lock_at
         at = lock_at
-        if s.run2_at:
+        if topup:
+            at = max(at, r1_end + timedelta(hours=getattr(s, "run2_after_h", 2)))
+        elif s.run2_at:
             hh, mm = (int(x) for x in s.run2_at.split(":"))
             at = max(at, datetime.combine(now.date(), time(hh, mm)))
         at = max(at, r1_end)

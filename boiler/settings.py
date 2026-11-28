@@ -73,6 +73,8 @@ class Settings:
         self.update_after = g("parameters", "UPDATE_AFTER", fallback="17:01")   # legacy: no longer used by the engine
         self.run1_pct = int(g("parameters", "RUN1_PERCENT", fallback="100"))     # share of the day's minutes in run 1
         self.run2_at = g("parameters", "RUN2_AT", fallback="21:00")
+        self.run2_topup = int(g("parameters", "RUN2_TOPUP", fallback="0"))      # >0: run 2 = this many min, run2_after_h after run 1
+        self.run2_after_h = float(g("parameters", "RUN2_AFTER_H", fallback="2"))
         self.min_run = int(g("parameters", "MIN_RUN", fallback="5"))            # shorter runs are skipped             # run 2 (top-up) time, "" = right after run 1
         self.request_timeout = int(g("parameters", "REQUEST_TIMEOUT", fallback="15"))
 

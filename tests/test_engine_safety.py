@@ -101,3 +101,27 @@ class StateFileTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TopUp(unittest.TestCase):
+    def test_fixed_topup_after_run1(self):
+        from boiler import rolling
+        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2
+        now = datetime(2026, 11, 28, 17, 30)
+        plan = rolling.new_plan(now.date())
+        rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), now, final=True)
+        rolling.sync_runs(plan, S, "18:30", now)
+        r1, r2 = plan["runs"]
+        self.assertEqual(r1["minutes"], 40)
+        self.assertEqual(r2["minutes"], 20)
+        self.assertEqual(r2["start_at"], "2026-11-28T20:30")
+        self.assertEqual(r2["status"], "planned")
+
+    def test_no_topup_when_sun_did_it(self):
+        from boiler import rolling
+        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2
+        now = datetime(2026, 11, 28, 17, 30)
+        plan = rolling.new_plan(now.date())
+        rolling.apply_estimate(plan, 0, 27, 10, datetime(2026, 11, 28, 16, 0), now, final=True)
+        rolling.sync_runs(plan, S, "18:30", now)
+        self.assertEqual(plan["runs"][1]["status"], "skipped")
