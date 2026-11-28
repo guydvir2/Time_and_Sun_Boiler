@@ -254,7 +254,6 @@ details#services[open] #sv{margin-top:10px}
 </header>
 <nav id="nav">
   <a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-  <a href="#schedule" data-tab="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule</a>
   <a href="#history" data-tab="history"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</a>
   <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
   <a href="#tune" data-tab="tune"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tune</a>
@@ -290,9 +289,8 @@ details#services[open] #sv{margin-top:10px}
 
 <!-- ============ HISTORY ============ -->
 <section class="tab" id="t-history">
-  <div class="card"><h2>Minutes run<small>last 14 days</small></h2><div id="ranchart"></div>
+  <div class="card"><div class="split"><h2 style="margin:0">Minutes run<small>last 14 days</small></h2><span id="costnote" class="note"></span></div><div id="ranchart"></div>
     <div class="chips" style="justify-content:flex-start;margin-top:8px"><span class="chip"><i class="sw auto"></i>auto</span><span class="chip"><i class="sw preset"></i>preset</span><span class="chip"><i class="sw manual"></i>manual</span></div></div>
-  <div class="card"><h2>Cost<small>last 14 days</small></h2><div id="costchart"></div><div id="costnote" class="note"></div></div>
   <div class="card"><h2>Weather</h2><div id="fnow" class="note">Loading forecast…</div><div id="fdays"></div></div>
   <div class="card"><div class="split"><h2 style="margin:0">Activity</h2><label class="note"><input type="checkbox" id="actmore"> Show all</label></div><div id="actall"></div></div>
 </section>
@@ -331,11 +329,10 @@ let tt; function toast(m) { const t = $("toast"); t.textContent = m; t.style.dis
 
 /* ---------- tabs ---------- */
 function showTab() {
-  const name = (location.hash || "#home").slice(1);
+  let name = (location.hash || "#home").slice(1); if (name === "schedule") name = "settings";   /* schedule now lives in Settings */
   const id = ["home", "schedule", "history", "settings", "tune", "plan", "setup"].includes(name) ? name : "home";
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "t-" + id));
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === id));
-  if (id === "schedule" && !SCH) loadSchedule();
   if (id === "settings") loadSettings();
   if (id === "tune" && !$("tuneframe").src) $("tuneframe").src = "/tune?embed=1";
   if (id === "plan") loadPlan();
@@ -651,7 +648,8 @@ function spark(vals, label, color) {
 function renderHistory(d) {
   bars($("ranchart"), d.totals.per_day, ["auto", "preset", "manual"], [() => "#1F4E79", () => "#4A86C5", () => "#A9C8E8"], 60, "Minutes run per day");
   const cc = $("costchart"); if (cc) { bars(cc, d.totals.per_day, ["cost"], [() => "var(--mute)"], 1, `Cost per day (${d.energy.currency})`);
-    const n = $("costnote"); if (n) n.textContent = `Last 7 days ${money(d, d.totals.week_cost)} · estimate at ${d.energy.kw} kW × ${d.energy.currency}${d.energy.price_kwh}/kWh`; }
+    }
+  const n = $("costnote"); if (n) { n.textContent = `7 days: ${d.totals.week} min · ${money(d, d.totals.week_cost)}`; n.title = `Estimate at ${d.energy.kw} kW × ${d.energy.currency}${d.energy.price_kwh}/kWh`; }
   const wx = $("wx"); if (wx) wx.replaceChildren();
   const all = $("actmore").checked, noise = /PulseTime verified|First estimate|Service started|^Update to|Settings changed|Schedule saved|Formula changed/;
   events($("actall"), all ? d.activity : d.activity.filter(e => !e.ok || !noise.test(e.message)), all ? 40 : 15, d.now.slice(0, 10));
@@ -706,7 +704,7 @@ function loadPlan() {
 }
 
 /* ---------- settings (shared by the Settings tab and the wizard) ---------- */
-let SET = null, CHG = {};
+let SET = null, CHG = {}, SCHED_NODES = null;
 const fld = (label, key, opt = {}) => {
   const w = h("div", "field"), id = "f-" + key.replace(/\W/g, "_"); const l = h("label", "", label); l.htmlFor = id;
   const inp = h("input"); inp.id = id; inp.type = opt.type || "text"; if (opt.ph) inp.placeholder = opt.ph;
@@ -867,6 +865,10 @@ function renderSettings() {
     sm.append(h("span", "gi", icon), h("b", "", title), h("small", "", note)); d.append(sm); body.append(d); into = d; return d; };
   const card = (title, fill) => { const c = h("div", "card"); c.append(h("h2", "", title)); fill(c); into.append(c); return c; };
   const used = k => drv === k ? "switches the boiler" : "not used for switching";
+
+  group("⏱", "Schedule", "hot-by time, presets, coming up");
+  if (!SCHED_NODES) SCHED_NODES = [...document.querySelectorAll("#t-schedule > *")];
+  into.append(...SCHED_NODES); loadSchedule();
 
   group("⚙️", "App", "place, switching, price, password, updates");
   card("Location", c => placeSearch(c));
