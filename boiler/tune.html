@@ -11,8 +11,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-appl
 main{max-width:640px;margin:0 auto;padding:16px}
 .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .top b{font-size:18px}.top a{color:var(--bar);text-decoration:none;font-size:15px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
-h2{font-size:15px;font-weight:700;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:12px}
+h2{font-size:15px;font-weight:600;margin:0 0 8px}
 .big{font-size:26px;font-weight:700}.big small{font-size:15px;color:var(--mute);font-weight:500}
 .note{color:var(--mute);font-size:14px}
 .msg{font-size:14px;margin:4px 0}
@@ -21,19 +21,19 @@ svg{width:100%;height:auto;display:block}
 .sl{display:grid;grid-template-columns:100px 1fr 72px;gap:10px;align-items:center;padding:3px 0;font-size:15px}
 .sl span{white-space:nowrap}.sl span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .sl.changed span:last-child{color:var(--bar)}
-input[type=range]{width:100%;accent-color:var(--bar)}
+input[type=range]{width:100%;accent-color:var(--fg)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.btn{appearance:none;border:1px solid var(--line);background:var(--btn);color:var(--fg);border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600;cursor:pointer}
-.btn.go{background:var(--bar);border-color:var(--bar);color:#fff}.btn:disabled{opacity:.5;cursor:default}
-input.pw{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:min(220px,100%)}
+.btn{appearance:none;border:1px solid var(--line);background:var(--btn);color:var(--fg);border-radius:5px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer}
+.btn.go{background:var(--fg);border-color:var(--fg);color:var(--card)}.btn:disabled{opacity:.5;cursor:default}
+input.pw{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:9px 12px;width:min(220px,100%)}
 #daily.grid{display:grid;grid-template-columns:auto auto auto auto 1fr;column-gap:10px;row-gap:9px;align-items:center;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.day{display:contents}.day .bar{display:flex;align-items:center;gap:6px}.day .bar i{display:block;height:10px;border-radius:3px}
+.day{display:contents}.day.hd span{font-size:12px;color:var(--mute)}.day .bar{display:flex;align-items:center;gap:6px}.day .bar i{display:block;height:10px;border-radius:3px}
 .day .bar b{font-weight:600;white-space:nowrap}.day .dim{color:var(--mute)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;display:none;z-index:9}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;max-width:90vw;display:none;z-index:9}
 body.embed .top{display:none}body.embed main{padding-top:0}
-.effect{position:sticky;bottom:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);border-color:var(--bar)}
+.effect{position:sticky;bottom:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);border-left:3px solid var(--sun)}
 .verdict{border-left:3px solid var(--sun);padding:6px 0 6px 12px;margin-bottom:10px}.verdict.ok{border-left-color:var(--line)}
 .sug{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
 </style></head><body><script>if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");</script><main>
@@ -41,7 +41,7 @@ body.embed .top{display:none}body.embed main{padding-top:0}
 
 <div class="card"><h2>Day by day</h2>
   <div id="daily" class="note">Loading…</div>
-  <div class="legend"><span>🌅 sunrise–sunset</span><span>🌡 low–high °C</span><span>☁ avg clouds</span><span><i style="background:var(--bar);height:8px"></i>auto min</span><span><i style="background:var(--sun);height:8px"></i>added min</span></div>
+  <div class="legend"><span><i style="background:#1F4E79;height:8px"></i>auto</span><span><i style="background:#4A86C5;height:8px"></i>added (preset, manual)</span></div>
 </div>
 
 
@@ -73,7 +73,7 @@ const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, t
   for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text; return e; };
-const DOT = {green: "🟢", yellow: "🟡", red: "🔴", grey: "⚪"};
+
 let D = null, saved = null, cur = null, newDays = null, timer = null;
 
 async function post(path, body) {
@@ -116,7 +116,7 @@ function buildSliders() {
 function changed() { clearTimeout(timer); timer = setTimeout(preview, 150); }
 async function preview() {
   const r = await post("/api/tune/preview", {formula: cur});
-  if (!r.ok) { $("probs").replaceChildren(h("div", "msg", "🔴 " + r.message)); return; }
+  if (!r.ok) { $("probs").replaceChildren(h("div", "msg", "" + r.message)); return; }
   newDays = r.days; $("effect").hidden = same(cur, saved); renderSummary(r); renderSave(r.blocking || []);
 }
 function renderSummary(r) {
@@ -128,7 +128,7 @@ function renderSummary(r) {
   (newDays || []).forEach((d, i) => { const o = D.days[i]; if (o && (!worst || Math.abs(d.minutes - o.minutes) > Math.abs(worst[1] - worst[2]))) worst = [o.date, o.minutes, d.minutes]; });
   box.append(big, h("div", "note", s.changed ? `Changes ${s.changed} of ${s.days} saved days` + (worst && worst[1] !== worst[2] ? ` · biggest: ${worst[0].slice(5)}, ${worst[1]} → ${worst[2]} min` : "") : `No change on any of the ${s.days} saved days`));
   const pb = $("probs"); pb.replaceChildren();
-  for (const p of r.problems) pb.append(h("div", "msg", ((r.blocking || []).includes(p) ? "🔴 " : "🟡 ") + p));
+  for (const p of r.problems) pb.append(h("div", "msg", ((r.blocking || []).includes(p) ? "" : "") + p));
 }
 
 /* ---------- save ---------- */
@@ -137,17 +137,17 @@ function renderSave(blocking) {
   const row = h("div", "row");
   const undo = h("button", "btn", "Undo"); undo.disabled = !dirty; undo.onclick = () => { cur = copy(saved); buildSliders(); changed(); };
   const def = h("button", "btn", "Defaults"); def.disabled = same(cur, D.default); def.onclick = () => { cur = copy(D.default); buildSliders(); changed(); };
-  if (!c.password_set) { row.append(undo, def); box.append(row, h("div", "note", "🔒 Saving needs the dashboard password (config.local.ini). You can still try changes here.")); return; }
+  if (!c.password_set) { row.append(undo, def); box.append(row, h("div", "note", "Saving needs the dashboard password (config.local.ini). You can still try changes here.")); return; }
   if (!c.logged_in) {
     const pw = h("input", "pw"); pw.type = "password"; pw.placeholder = "Password to save";
-    const go = h("button", "btn go", "Unlock"); go.onclick = async () => { const r = await post("/api/login", {password: pw.value}); toast((r.ok ? "🔓 " : "🔒 ") + r.message); if (r.ok) { D.controls.logged_in = true; renderSave(blocking); } };
+    const go = h("button", "btn go", "Unlock"); go.onclick = async () => { const r = await post("/api/login", {password: pw.value}); toast((r.ok ? "" : "") + r.message); if (r.ok) { D.controls.logged_in = true; renderSave(blocking); } };
     pw.addEventListener("keydown", e => { if (e.key === "Enter") go.click(); });
     row.append(pw, go, undo, def); box.append(row); return;
   }
   const save = h("button", "btn go", "Save formula"); save.disabled = !dirty || blocking.length > 0;
   save.onclick = async () => {
     if (!confirm("Save this formula? It applies from the next estimate.")) return;
-    const r = await post("/api/formula", {formula: cur}); toast((r.ok ? "✅ " : "❌ ") + r.message); if (r.ok) load();
+    const r = await post("/api/formula", {formula: cur}); toast((r.ok ? "" : "") + r.message); if (r.ok) load();
   };
   row.append(save, undo, def); box.append(row);
   
@@ -178,28 +178,29 @@ function renderDaily() {
   const box = $("daily"); box.replaceChildren(); box.className = "grid";
   const rows = D.daily || []; if (!rows.length) { box.className = "note"; box.textContent = "No days yet."; return; }
   const maxM = Math.max(60, ...rows.map(r => r.auto + r.added));
+  const hd = h("div", "day hd"); for (const t of ["Day", "Sun", "Temp °C", "Clouds", "On"]) hd.append(h("span", "", t)); box.append(hd);
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], hh = x => String(x).padStart(2, "0");
   for (const r of rows) {
     const dt = new Date(r.date + "T12:00"), row = h("div", "day");
     row.append(h("span", "", `${DAYS[dt.getDay()]} ${r.date.slice(8)}/${r.date.slice(5, 7)}`));
     const wx = r.lo !== null;
-    row.append(h("span", wx ? "" : "dim", wx ? `🌅${hh(r.sunrise)}–${hh(r.sunset)}` : "—"));
-    row.append(h("span", wx ? "" : "dim", wx ? `🌡${r.lo}–${r.hi}°` : "—"));
-    row.append(h("span", wx ? "" : "dim", wx && r.clouds !== null ? `☁${r.clouds}%` : "—"));
+    row.append(h("span", wx ? "" : "dim", wx ? `${hh(r.sunrise)}–${hh(r.sunset)}` : "—"));
+    row.append(h("span", wx ? "" : "dim", wx ? `${r.lo}–${r.hi}` : "—"));
+    row.append(h("span", wx ? "" : "dim", wx && r.clouds !== null ? `${r.clouds}%` : "—"));
     const bar = h("div", "bar"), W = v => `${(v / maxM) * 70}%`;
-    const a = h("i"); a.style.cssText = `width:${W(r.auto)};background:var(--bar)`;
-    const b = h("i"); b.style.cssText = `width:${W(r.added)};background:var(--sun);margin-left:-6px`;
+    const a = h("i"); a.style.cssText = `width:${W(r.auto)};background:#1F4E79`;
+    const b = h("i"); b.style.cssText = `width:${W(r.added)};background:#4A86C5;margin-left:-6px`;
     const tot = r.auto + r.added;
     bar.append(a, b, h("b", tot ? "" : "dim", tot ? (r.added ? `${r.auto}+${r.added}` : `${r.auto}`) + " min" : "off"));
     row.append(bar); box.append(row);
   }
 }
 $("fetch").onclick = async () => { const b = $("fetch"); b.disabled = true; toast("Downloading…");
-  const r = await post("/api/sunshine"); toast((r.ok ? "✅ " : "❌ ") + r.message); b.disabled = false; if (r.ok) load(); };
+  const r = await post("/api/sunshine"); toast((r.ok ? "" : "") + r.message); b.disabled = false; if (r.ok) load(); };
 
 async function load() {
   try { const r = await fetch("/api/tune", {cache: "no-store"}); D = await r.json(); if (D.error) throw new Error(D.error); }
-  catch (e) { $("daily").textContent = "🔴 Can't load the saved days"; return; }
+  catch (e) { $("daily").textContent = "Can't load the saved days"; return; }
   saved = copy(D.saved); cur = copy(D.saved); newDays = null;
   buildSliders(); renderSun(); renderDaily(); preview();
 }
