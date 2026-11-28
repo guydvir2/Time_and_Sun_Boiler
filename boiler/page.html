@@ -246,7 +246,7 @@ details#services[open] #sv{margin-top:10px}
 .onbar[hidden]{display:none}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.onbar .pulse{animation:none}}
 .run2{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.run2 .split{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .run2 .hrow3,.top2 .run2 .hrow3{border-top:0;padding-top:0;grid-template-columns:repeat(3,1fr)}
-.xrow{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center}
+.xrow{display:grid;grid-template-columns:1fr 96px;gap:14px;align-items:center}
 .hb.p.sq{width:96px;height:96px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;line-height:1.15}
 .hb.p.sq .ico{width:22px;height:22px}.hb.p.sq b{font-size:14px}.hb.p.sq span{font-size:12px;font-weight:500;opacity:.75}
 .xsl .sl{grid-template-columns:60px 1fr 58px;margin-bottom:8px}.xsl .sl:last-child{margin-bottom:0}
@@ -491,7 +491,7 @@ function renderExtraBody(d, box, c) {
     toast(r.message); go.disabled = false; box.dataset.key = ""; refresh();
   };
   const row = h("div", "xrow"), sls = h("div", "xsl"); sls.append(line("Duration", di, dv), line("Start", si, sv));
-  go.classList.add("sq"); row.append(go, sls); box.append(row);
+  go.classList.add("sq"); row.append(sls, go); box.append(row);
 }
 
 /* ---------- boiler: on/off with a live counter, and today's on-time ---------- */
