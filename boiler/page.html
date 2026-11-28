@@ -259,6 +259,8 @@ header{min-width:0}.brand{min-width:0;flex:1 1 auto}.brand svg{flex:none}.ver{mi
 .health span,.hmeta span{white-space:nowrap}
 @media (max-width:520px){.brand{font-size:19px;gap:8px}.ver{max-width:120px}.health.green span{display:none}.links a.health.green{padding:6px 8px}}
 html,body{overflow-x:hidden}
+h3.sub{font-size:14px;font-weight:600;margin:14px 0 6px}.r2set{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px}
+.r2set input{margin-left:6px;padding:7px 9px;border:1px solid var(--line);border-radius:5px;background:var(--soft);color:var(--ink);font:inherit;width:90px}.r2set input[type=time]{width:130px}
 </style></head><body>
 <main>
 <div class="onbar" id="onbar" hidden></div>
@@ -290,11 +292,15 @@ html,body{overflow-x:hidden}
 <!-- ============ SCHEDULE ============ -->
 <section class="tab" id="t-schedule">
   <div class="card"><h2>Coming up</h2><div id="next"></div></div>
-  <div class="card"><h2>Sun-based daily run</h2>
+  <div class="card"><h2>Daily runs</h2>
     <div class="note" id="decide-note"></div>
+    <h3 class="sub">Run 1 · sun-based</h3>
     <label class="radio"><input type="radio" name="rb" value="asap" id="rb-asap"> Start as soon as it is decided</label>
     <label class="radio"><input type="radio" name="rb" value="time" id="rb-time"> Have the water hot by <input type="time" id="rb-at" value="18:30"></label>
     <div class="note">The engine works out the minutes, then starts early enough to finish at that time. A time earlier than the decision means the next morning.</div>
+    <h3 class="sub">Run 2 · top-up after the first showers</h3>
+    <div class="r2set"><label>Minutes <input type="number" id="r2-min" min="0" max="120" step="5"></label><label>Hot by <input type="time" id="r2-at"></label></div>
+    <div class="note">A fixed reheat, whatever the weather. 0 = off. Skipped on days the sun did it all. On/off also from Home.</div>
   </div>
   <div class="card"><div class="split"><h2 style="margin:0">Presets<small>extra timed runs</small></h2><button class="btn sm" id="add">Add preset</button></div>
     <div id="presets"></div>
@@ -623,11 +629,15 @@ async function refreshServices() {
 /* ---------- schedule tab ---------- */
 async function loadSchedule() {
   try { SCH = await (await fetch("/api/schedule", {cache: "no-store"})).json(); } catch (e) { toast("Can't load the schedule"); return; }
-  SCH0 = JSON.stringify(SCH.schedule); renderSchedule();
+  SCH.run2 = {minutes: SCH.run2_topup || 0, ready_at: SCH.run2_at || ""};
+  SCH0 = JSON.stringify([SCH.schedule, SCH.run2]); renderSchedule();
 }
 function renderSchedule() {
   const sc = SCH.schedule, c = SCH.controls;
-  $("decide-note").textContent = `Every hour the app re-estimates today's minutes from the weather; the number is final after sunset. Run 1 gets ${SCH.run1_pct}% of the day` + (SCH.run1_pct < 100 ? `, run 2 the rest at ${SCH.run2_at || "right after run 1"}.` : "; anything over the max per run goes to run 2.");
+  $("decide-note").textContent = "Every hour the app re-estimates today's minutes from the weather; the number is final after sunset.";
+  $("r2-min").value = SCH.run2.minutes; $("r2-at").value = SCH.run2.ready_at || "21:00";
+  $("r2-min").oninput = () => { SCH.run2.minutes = Math.max(0, Math.min(120, +$("r2-min").value || 0)); if (!SCH.run2.ready_at) SCH.run2.ready_at = $("r2-at").value; dirty(false); };
+  $("r2-at").oninput = () => { SCH.run2.ready_at = $("r2-at").value; dirty(false); };
   $("rb-asap").checked = !sc.ready_by; $("rb-time").checked = !!sc.ready_by; if (sc.ready_by) $("rb-at").value = sc.ready_by;
   $("rb-asap").onchange = () => { sc.ready_by = ""; dirty(); };
   $("rb-time").onchange = () => { sc.ready_by = $("rb-at").value || "18:30"; dirty(); };
@@ -656,12 +666,13 @@ function renderSchedule() {
 function dirty(rerender = true) { if (rerender) renderSchedule(); else renderSchedSave(); }
 function renderSchedSave() {
   const box = $("sched-save"), c = SCH.controls; box.replaceChildren();
-  const changed = JSON.stringify(SCH.schedule) !== SCH0;
+  const changed = JSON.stringify([SCH.schedule, SCH.run2]) !== SCH0;
   if (!c.password_set || !c.logged_in) { box.append(h("div", "note", lockedNote(c))); if (c.password_set) box.append(unlockRow(loadSchedule)); return; }
   const save = h("button", "btn go", "Save schedule"); save.disabled = !changed;
-  const undo = h("button", "btn ghost", "Undo changes"); undo.disabled = !changed; undo.onclick = () => { SCH.schedule = JSON.parse(SCH0); renderSchedule(); };
-  save.onclick = async () => { const r = await post("/api/schedule", {schedule: SCH.schedule});
-    toast(r.ok ? "Schedule saved" : r.message); if (r.ok) { SCH.schedule = r.schedule; SCH0 = JSON.stringify(r.schedule); renderSchedule(); refresh(); } };
+  const undo = h("button", "btn ghost", "Undo changes"); undo.disabled = !changed; undo.onclick = () => { [SCH.schedule, SCH.run2] = JSON.parse(SCH0); renderSchedule(); };
+  save.onclick = async () => { const r = await post("/api/schedule", {schedule: SCH.schedule, run2: SCH.run2});
+    toast(r.ok ? "Schedule saved" : r.message);
+    if (r.ok) { SCH.schedule = r.schedule; SCH.run2 = {minutes: r.run2_topup, ready_at: r.run2_at}; SCH0 = JSON.stringify([SCH.schedule, SCH.run2]); renderSchedule(); refresh(); } };
   const row = h("div", "row"); row.style.marginTop = "0"; row.append(save, undo); box.append(row);
   box.append(h("div", "note", changed ? "You have unsaved changes." : "Saved."));
 }
@@ -924,10 +935,7 @@ function renderSettings() {
   group("🔥", "Thermal & prediction", "runs, heat-up time, formula");
   card("Runs", c => { c.append(fld("Max on per run (minutes)", "max_manual_minutes", {type: "number", hint: "No single run is longer than this: daily runs, presets and extra hot water."}),
                                fld("Min run (minutes)", "min_run", {type: "number", hint: "A daily run shorter than this is skipped: not worth switching on."}),
-                               fld("Run 1 share of the day (%)", "run1_pct", {type: "number", hint: "100 = all in run 1. Less leaves the rest for run 2, for later showers."}),
-                               fld("Run 2 time", "run2_at", {type: "time", hint: "When run 2 starts (never before the day's number is final). Empty = right after run 1. Not used when the top-up below is on."}),
-                               fld("Run 2 top-up (minutes)", "run2_topup", {type: "number", hint: "Reheat after the first showers: a fixed run 2 of this many minutes, whatever the weather. 0 = off. Skipped on days the sun did it all."}),
-                               fld("Top-up after run 1 (hours)", "run2_after_h", {type: "number", hint: "How long after run 1 ends the top-up starts."})); });
+                               fld("Run 1 share of the day (%)", "run1_pct", {type: "number", hint: "100 = all in run 1. Less leaves the rest for run 2, for later showers."})); });
   card("Boiler", c => { c.id = "fullheat"; fullHeat(c); });
   card("Prediction formula", c => { const a = h("a", "btn sm", "Open Tune"); a.href = "#tune"; c.append(h("div", "note", "Temperature table, clouds and daily limits are on the Tune tab."), a); });
 

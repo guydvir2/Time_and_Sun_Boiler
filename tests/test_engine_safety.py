@@ -114,7 +114,8 @@ class TopUp(unittest.TestCase):
         r1, r2 = plan["runs"]
         self.assertEqual(r1["minutes"], 40)
         self.assertEqual(r2["minutes"], 20)
-        self.assertEqual(r2["start_at"], "2026-11-28T20:30")
+        self.assertEqual(r2["start_at"], "2026-11-28T20:40")       # ready at 21:00
+        self.assertEqual(r2["ready_at"], "2026-11-28T21:00")
         self.assertEqual(r2["status"], "planned")
 
     def test_no_topup_when_sun_did_it(self):

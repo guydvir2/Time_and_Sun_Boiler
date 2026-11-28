@@ -358,7 +358,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(502, {"results": [], "error": f"City search unavailable ({type(e).__name__})"})
         elif path == "/api/schedule":
             self._json(200, {"schedule": schedule.load(c.s), "max_minutes": c.s.max_manual_minutes,
-                             "run1_pct": c.s.run1_pct, "run2_at": c.s.run2_at, "controls": self._controls()})
+                             "run1_pct": c.s.run1_pct, "run2_at": c.s.run2_at, "run2_topup": c.s.run2_topup,
+                             "controls": self._controls()})
         elif path == "/api/forecast":
             self._json(200, c.forecast())
         elif path == "/healthz":
@@ -568,8 +569,17 @@ class _Handler(BaseHTTPRequestHandler):
         s = self.ctx.s
         try:
             sched = schedule.validate(body.get("schedule"), s.max_manual_minutes)
-        except (ValueError, TypeError) as e:
+            r2 = body.get("run2")
+            if r2 is not None:                                # run 2 lives next to run 1 in the UI, in settings.json on disk
+                from . import setup
+                cleaned = setup.clean({"run2_topup": r2.get("minutes", 0), "run2_at": r2.get("ready_at", "")})
+                setup.save(s, cleaned)
+                self.ctx.settings_changed()
+                s = self.ctx.s
+        except (ValueError, TypeError, AttributeError) as e:
             return self._json(400, {"ok": False, "message": str(e)})
+        except OSError as e:
+            return self._json(500, {"ok": False, "message": f"Could not save: {e}"})
         from .state import save_plan
         from . import rolling
         plan = load_plan(s)
@@ -581,7 +591,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(500, {"ok": False, "message": f"Could not save: {e}"})
         on = sum(p["enabled"] for p in sched["presets"])
         log_event(s, "manual", f"Schedule saved: ready by {sched['ready_by'] or 'right away'}, {on} preset(s) on", True)
-        return self._json(200, {"ok": True, "message": "Schedule saved", "schedule": sched})
+        return self._json(200, {"ok": True, "message": "Schedule saved", "schedule": sched,
+                                "run2_topup": s.run2_topup, "run2_at": s.run2_at})
 
     def _sunshine(self):
         from . import tune, sunshine
