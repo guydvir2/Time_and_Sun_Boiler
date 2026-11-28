@@ -76,7 +76,7 @@ h2 small{font-weight:500;color:var(--mute);font-size:13px;margin-left:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;background:var(--soft);border-radius:999px;padding:4px 10px}
 .chip b{font-weight:700}
 .sw{width:9px;height:9px;border-radius:3px;display:inline-block}
-.sw.auto{background:var(--heat)}.sw.preset{background:var(--water)}.sw.manual{background:var(--ink)}.sw.sun{background:var(--sun)}
+.sw.auto{background:#1F4E79}.sw.preset{background:#4A86C5}.sw.manual{background:#A9C8E8}.sw.sun{background:var(--sun)}
 
 /* controls */
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
@@ -236,6 +236,9 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
 .links a.health{display:inline-flex;width:auto;height:auto;border-radius:5px;color:var(--mute)}.links a.health::after{display:none}.links a.health.red{color:var(--bad)}
 .health{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:5px;padding:5px 10px;background:var(--card)}
 .health .ico{width:16px;height:16px;color:var(--ok)}.health.yellow .ico{color:var(--warn)}.health.red .ico{color:var(--bad)}.health.red{color:var(--bad)}
+.svsum{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px}.svsum::-webkit-details-marker{display:none}
+.svsum::after{content:"▸";margin-left:auto;color:var(--mute)}details[open]>.svsum::after{content:"▾"}.svsum .bad{color:var(--bad);font-weight:600}
+details#services[open] #sv{margin-top:10px}
 </style></head><body>
 <main>
 <div class="holdbar" id="holdbar" hidden></div>
@@ -284,13 +287,12 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
   <div class="card"><h2>Minutes run<small>last 14 days</small></h2><div id="ranchart"></div>
     <div class="chips" style="justify-content:flex-start;margin-top:8px"><span class="chip"><i class="sw auto"></i>auto</span><span class="chip"><i class="sw preset"></i>preset</span><span class="chip"><i class="sw manual"></i>manual</span></div></div>
   <div class="card"><h2>Cost<small>last 14 days</small></h2><div id="costchart"></div><div id="costnote" class="note"></div></div>
-  <div class="card"><h2>Weather</h2><div id="fnow" class="note">Loading forecast…</div><div id="fdays"></div><div id="wx" style="margin-top:8px"></div></div>
-  <div class="card"><h2>All activity</h2><div id="actall"></div></div>
-  <div class="card"><h2>Details</h2><div class="kv" id="kv"></div><h2 style="margin-top:16px">Temperature to minutes</h2><div id="fx"></div></div>
+  <div class="card"><h2>Weather</h2><div id="fnow" class="note">Loading forecast…</div><div id="fdays"></div></div>
+  <div class="card"><div class="split"><h2 style="margin:0">Activity</h2><label class="note"><input type="checkbox" id="actmore"> Show all</label></div><div id="actall"></div></div>
 </section>
 <!-- ============ SETTINGS ============ -->
 <section class="tab" id="t-settings">
-  <div class="card" id="services"><h2>Connections<small id="svwhen"></small></h2><div id="sv" class="note">Checking…</div></div>
+  <details class="card" id="services"><summary class="svsum"><b>Engines</b><span id="svline" class="note">Checking…</span><small id="svwhen" class="note"></small></summary><div id="sv"></div></details>
   <div id="settings-body"><div class="card note">Loading…</div></div>
   <div id="autobox"></div></section>
 
@@ -546,6 +548,7 @@ function events(box, list, n, today) {
   for (const e of list.slice(0, n)) { const w = e.time.slice(0, 10) === today ? hm(e.time) : e.time.slice(5, 10) + " " + hm(e.time);
     const r = h("div", "ev"); const i = h("i", e.ok ? "" : "bad"); r.append(h("span", "when", w), i, h("span", "", e.message)); box.append(r); }
 }
+document.addEventListener("change", e => { if (e.target && e.target.id === "actmore" && S) renderHistory(S); });
 async function refreshServices() {
   const box = $("sv");
   try { const j = await (await fetch("/api/services", {cache: "no-store"})).json(); if (j.error) throw 0;
@@ -553,6 +556,10 @@ async function refreshServices() {
     box.replaceChildren(); box.className = "";
     for (const x of j.services) { const r = h("div", "sv"); r.append(h("i", x.level), h("b", "", x.name), h("span", "", x.text)); box.append(r); }
     $("svwhen").textContent = "checked " + hm(j.checked);
+    const shown = j.services.filter(x => x.level !== "grey"), bad = shown.filter(x => x.level !== "green");
+    $("svline").textContent = bad.length ? bad.map(x => x.name).join(", ") + (bad.length > 1 ? " need attention" : " needs attention") : `All ${shown.length} OK`;
+    $("svline").className = bad.length ? "bad" : "note";
+    $("services").open = bad.some(x => x.level === "red");
   } catch (e) { box.className = "note"; box.textContent = "Can't check services right now."; }
 }
 
@@ -625,30 +632,20 @@ function spark(vals, label, color) {
   svg.append(el("text", {x: 4, y: H + 13, class: "lbl"}, `${label}: ${mn.toFixed(0)} to ${mx.toFixed(0)}`)); return svg;
 }
 function renderHistory(d) {
-  bars($("ranchart"), d.totals.per_day, ["auto", "preset", "manual"], [() => "var(--heat)", () => "var(--water)", () => "var(--ink)"], 60, "Minutes run per day");
-  const cc = $("costchart"); if (cc) { bars(cc, d.totals.per_day, ["cost"], [() => "var(--heat)"], 1, `Cost per day (${d.energy.currency})`);
+  bars($("ranchart"), d.totals.per_day, ["auto", "preset", "manual"], [() => "#1F4E79", () => "#4A86C5", () => "#A9C8E8"], 60, "Minutes run per day");
+  const cc = $("costchart"); if (cc) { bars(cc, d.totals.per_day, ["cost"], [() => "var(--mute)"], 1, `Cost per day (${d.energy.currency})`);
     const n = $("costnote"); if (n) n.textContent = `Last 7 days ${money(d, d.totals.week_cost)} · estimate at ${d.energy.kw} kW × ${d.energy.currency}${d.energy.price_kwh}/kWh`; }
-  const wx = $("wx"); wx.replaceChildren();
-  if (d.weather.length) wx.append(spark(d.weather.map(r => r.temp), "Today °C", "var(--heat)"), spark(d.weather.map(r => r.clouds), "Clouds %", "var(--mute)"));
-  events($("actall"), d.activity, 15, d.now.slice(0, 10));
-  const kv = $("kv"); kv.replaceChildren();
-  const rows = [["Drivers", d.drivers.join(", then ") || "none"], ["Run 1 share", d.run1_pct + "%"], ["Run 2 at", d.run2_at || "after run 1"], ["Hot by", d.ready_by || "right after sunset"], ["Version", d.version]];
-  if (d.base) rows.splice(1, 0, ["Today's math", `${d.base.base_min} min base, clouds +${(d.base.cloud_alpha * 100).toFixed(0)}%, result ${d.base.result_min} min`]);
-  for (const [k, v] of rows) kv.append(h("span", "", k), h("span", "", String(v)));
-  const fx = $("fx"); fx.replaceChildren(); const pts = d.formula.points; if (!pts.length) return;
-  const W = 640, H = 140, x0 = 30, maxY = d.formula.max_on, t0 = pts[0][0], t1 = pts[pts.length - 1][0];
-  const X = t => x0 + ((t - t0) / ((t1 - t0) || 1)) * (W - x0 - 8), Y = v => H - (v / maxY) * (H - 12);
-  const svg = el("svg", {viewBox: `0 0 ${W} ${H + 18}`}); svg.append(el("line", {x1: x0, x2: W, y1: H, y2: H, stroke: "var(--line)"}));
-  svg.append(el("polyline", {points: pts.map(p => `${X(p[0])},${Y(p[1])}`).join(" "), fill: "none", stroke: "var(--water)", "stroke-width": 2.5}));
-  svg.append(el("text", {x: x0, y: H + 14, class: "lbl"}, `${t0}°C`)); svg.append(el("text", {x: W - 8, y: H + 14, class: "lbl", "text-anchor": "end"}, `${t1}°C`));
-  svg.append(el("text", {x: 0, y: 10, class: "lbl"}, maxY + " min")); fx.append(svg, h("div", "note", "Change it on the Tune tab."));
+  const wx = $("wx"); if (wx) wx.replaceChildren();
+  const all = $("actmore").checked, noise = /PulseTime verified|First estimate|Service started|^Update to|Settings changed|Schedule saved|Formula changed/;
+  events($("actall"), all ? d.activity : d.activity.filter(e => !e.ok || !noise.test(e.message)), all ? 40 : 15, d.now.slice(0, 10));
 }
 function renderForecast() {
   const now = $("fnow"), days = $("fdays"); days.replaceChildren(); if (!FC) return;
   if (FC.error) { now.textContent = FC.error; return; }
   now.textContent = FC.now ? `Now ${Math.round(FC.now.temp)}°C, ${Math.round(FC.now.clouds)}% clouds` + (FC.stale ? " (older data)" : "") : "";
   const today = S ? S.now.slice(0, 10) : "";
-  for (const d of FC.days) { const r = h("div", "wxl"); r.append(h("span", "", `${d.date === today ? "Today" : "Tomorrow"}: about ${d.minutes} min`), h("span", "", `${d.mean_temp}°C, ${d.mean_clouds}% clouds, sun ${d.sunrise} to ${d.sunset}`)); days.append(r); }
+  const pl = S && S.plan && S.plan.date === today && S.plan.minutes != null ? S.plan.minutes : null;   /* same number as Home */
+  for (const d of FC.days) { const r = h("div", "wxl"); r.append(h("span", "", `${d.date === today ? "Today" : "Tomorrow"}: ${d.date === today && pl != null ? pl : "about " + d.minutes} min`), h("span", "", `${d.mean_temp}°C, ${d.mean_clouds}% clouds, sun ${d.sunrise} to ${d.sunset}`)); days.append(r); }
 }
 
 /* ---------- plan tab (admin): what runs now, what we test, what comes next. Edit PLAN to update it. ---------- */

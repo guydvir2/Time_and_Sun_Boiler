@@ -136,7 +136,7 @@ def build_status(s, driver_names, formula=None, now=None, power=None):
         "drivers": list(driver_names),
         "history": hist,
         "weather": _today_weather(s, today),
-        "activity": read_events(s, 15),
+        "activity": read_events(s, 40),
         "confidence": confidence.score(s, now),
         "later": load_later(s),
         "formula": {"points": sorted([float(k), v] for k, v in formula.temp_lut.items()),
