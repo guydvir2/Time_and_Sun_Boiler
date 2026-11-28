@@ -244,6 +244,8 @@ details#services[open] #sv{margin-top:10px}
 .onbar .pulse{width:9px;height:9px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite;flex:none}.onbar b{font-variant-numeric:tabular-nums}
 .onbar button{margin-left:auto;background:transparent;color:#fff;border:1px solid #fff;border-radius:4px;padding:5px 12px;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
 .onbar[hidden]{display:none}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.onbar .pulse{animation:none}}
+.run2{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.run2 .split{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.run2 .hrow3,.top2 .run2 .hrow3{border-top:0;padding-top:0;grid-template-columns:repeat(3,1fr)}
 </style></head><body>
 <main>
 <div class="onbar" id="onbar" hidden></div>
@@ -400,7 +402,7 @@ function renderToday(d) {
   meta.append(h("span", "", temps.length ? `${Math.round(Math.min(...temps))}–${Math.round(Math.max(...temps))}°C` : "–"),
               h("span", "", d.base && d.base.clouds != null ? `Clouds ${Math.round(d.base.clouds)}%` : fd ? `Clouds ${fd.mean_clouds}%` : "–"),   /* the value the decision used */
               h("span", "", fd ? `Sun ${fd.sunrise}–${fd.sunset}` : "–"));
-  const nexts = [...(d.upcoming || []).map(e => ({at: e.at, what: e.what, m: e.minutes}))].filter(e => e.at.slice(0, 10) === today && hm(e.at) !== start);
+  const nexts = [...(d.upcoming || []).map(e => ({at: e.at, what: e.what, m: e.minutes}))].filter(e => e.at.slice(0, 10) === today && !/^Run \d/.test(e.what));
   nexts.sort((a, b) => a.at < b.at ? -1 : 1);
   const nx = nexts[0];
   const row = h("div", "hrow3"); row.append(cell("Start", start), cell("Stop", stop), cell("Next", nx ? `${nx.what.replace(/ \(.*\)/, "")} ${hm(nx.at)}` : ""));
@@ -435,10 +437,25 @@ function startOptions(d) {            // 0 = now, then every quarter hour until 
   const out = [null]; for (let m = first; m <= 23 * 60 + 45; m += 15) out.push(m); return out;
 }
 const inStr = m => m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
+function run2Block(d) {
+  const p = d.plan, r2 = p && p.date === d.now.slice(0, 10) ? (p.runs || []).find(r => r.n === 2) : null;
+  const w = h("div", "run2"), hd = h("div", "split"); hd.append(h("span", "v", "Run 2 · top-up"));
+  if (!r2 || r2.status === "skipped" || !r2.minutes) {
+    hd.append(h("span", "k", d.run2_topup ? "not needed today" : "off · set in Settings")); w.append(hd); return w;
+  }
+  const st = {done: "done", running: "running", missed: "missed", failed: "failed"}[r2.status] || (p.status === "final" ? "" : "estimate");
+  hd.append(h("span", "k", st)); w.append(hd);
+  const g = h("div", "hrow3"); const cell = (k, v) => { const x = h("div"); x.append(h("div", "k", k), h("div", "v", v)); return x; };
+  g.append(cell("Start", hm(r2.start_at)), cell("Stop", hm(r2.ready_at)), cell("Minutes", String(r2.minutes)));
+  w.append(g); return w;
+}
 function renderExtra(d) {
   const box = $("extra"), c = d.controls;
-  const key = JSON.stringify([c, d.later, d.now.slice(0, 15)]);
+  const p_ = d.plan || {}, key = JSON.stringify([c, d.later, d.now.slice(0, 15), (p_.runs || []).find(r => r.n === 2) || null, p_.status, d.run2_topup]);
   if (box.dataset.key === key) return; box.dataset.key = key; box.replaceChildren(h("div", "ht", "Extra hot water"));
+  try { renderExtraBody(d, box, c); } finally { box.append(run2Block(d)); }
+}
+function renderExtraBody(d, box, c) {
   if (!c.available) { box.append(h("div", "k", "View only: no boiler connection is set up.")); return; }
   if (d.later) {                                            /* scheduled: the form is replaced by the booking */
     const r = h("div", "sched"), t = h("div", "grow");
