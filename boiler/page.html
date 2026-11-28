@@ -244,7 +244,7 @@ details#services[open] #sv{margin-top:10px}
 .onbar .pulse{width:9px;height:9px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite;flex:none}.onbar b{font-variant-numeric:tabular-nums}
 .onbar button{margin-left:auto;background:transparent;color:#fff;border:1px solid #fff;border-radius:4px;padding:5px 12px;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
 .onbar[hidden]{display:none}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.onbar .pulse{animation:none}}
-.run2{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.run2 .split{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.run2{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.run2 .split{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .run2 .hrow3,.top2 .run2 .hrow3{border-top:0;padding-top:0;grid-template-columns:repeat(3,1fr)}
 .xrow{display:grid;grid-template-columns:1fr 96px;gap:14px;align-items:center}
 .hb.p.sq{width:96px;height:96px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;line-height:1.15}
@@ -455,7 +455,12 @@ function startOptions(d) {            // 0 = now, then every quarter hour until 
   const out = [null]; for (let m = first; m <= 23 * 60 + 45; m += 15) out.push(m); return out;
 }
 const inStr = m => m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
-function run2Block(d) {
+function run2Block(d) {            /* toggle sits at the right end of the header, after the status */
+  const w = run2Inner(d), hd = w.querySelector(".split"), tg = w.querySelector(".tgl");
+  if (hd && tg) { const right = h("div", "r2t"); [...hd.children].slice(1).forEach(x => right.append(x)); right.append(tg); hd.append(right); }
+  return w;
+}
+function run2Inner(d) {
   const p = d.plan, r2 = p && p.date === d.now.slice(0, 10) ? (p.runs || []).find(r => r.n === 2) : null;
   const w = h("div", "run2"), hd = h("div", "split"), ttl = h("div", "r2t"); ttl.append(h("span", "v", "Run 2 · top-up"));
   if (d.run2_topup && d.controls.available) {                 /* on/off toggle; minutes and gap stay in Settings */
@@ -672,7 +677,7 @@ function renderSchedSave() {
   const undo = h("button", "btn ghost", "Undo changes"); undo.disabled = !changed; undo.onclick = () => { [SCH.schedule, SCH.run2] = JSON.parse(SCH0); renderSchedule(); };
   save.onclick = async () => { const r = await post("/api/schedule", {schedule: SCH.schedule, run2: SCH.run2});
     toast(r.ok ? "Schedule saved" : r.message);
-    if (r.ok) { SCH.schedule = r.schedule; SCH.run2 = {minutes: r.run2_topup, ready_at: r.run2_at}; SCH0 = JSON.stringify([SCH.schedule, SCH.run2]); renderSchedule(); refresh(); } };
+    if (r.ok) { SCH.schedule = r.schedule; SCH.run2 = {on: !!r.run2_on && r.run2_topup > 0, minutes: r.run2_topup || 25, ready_at: r.run2_at || "21:00"}; SCH0 = JSON.stringify([SCH.schedule, SCH.run2]); renderSchedule(); refresh(); } };
   const row = h("div", "row"); row.style.marginTop = "0"; row.append(save, undo); box.append(row);
   box.append(h("div", "note", changed ? "You have unsaved changes." : "Saved."));
 }

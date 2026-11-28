@@ -595,7 +595,7 @@ class _Handler(BaseHTTPRequestHandler):
         on = sum(p["enabled"] for p in sched["presets"])
         log_event(s, "manual", f"Schedule saved: ready by {sched['ready_by'] or 'right away'}, {on} preset(s) on", True)
         return self._json(200, {"ok": True, "message": "Schedule saved", "schedule": sched,
-                                "run2_topup": s.run2_topup, "run2_at": s.run2_at})
+                                "run2_topup": s.run2_topup, "run2_at": s.run2_at, "run2_on": s.run2_on})
 
     def _sunshine(self):
         from . import tune, sunshine
