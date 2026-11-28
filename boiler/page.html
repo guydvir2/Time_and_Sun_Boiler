@@ -461,7 +461,12 @@ function renderExtra(d) {
   go.onclick = async () => {
     const at = opts[EX.start];
     if (at == null && d.running && !confirm(`It is already on until ${hm(d.running.until)}. Restart the timer with ${EX.dur} min?`)) return;
-    go.disabled = true; const r = await post("/api/run", at == null ? {minutes: EX.dur} : {minutes: EX.dur, at: fmt(at)});
+    go.disabled = true;
+    if (at == null) {                                       /* instant feedback: the switch can take a few seconds */
+      go.textContent = "Switching on…";
+      const ob = $("onbar"); ob.hidden = false; ob.replaceChildren(h("i", "pulse"), h("span", "", "Switching the boiler on…"));
+    }
+    const r = await post("/api/run", at == null ? {minutes: EX.dur} : {minutes: EX.dur, at: fmt(at)});
     toast(r.message); go.disabled = false; box.dataset.key = ""; refresh();
   };
   box.append(line("Duration", di, dv), line("Start", si, sv), go);

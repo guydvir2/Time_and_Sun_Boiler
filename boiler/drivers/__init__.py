@@ -44,6 +44,8 @@ def start_boiler(drivers, minutes, s=None):
     With MQTT defined, the Tasmota timeout is used for EVERY real driver (Home Assistant too), and a check
     that PulseTime is back to 0 is booked for after the run (the engine does it, see service.py).
     Returns (ok, driver_name_that_worked_or_None)."""
+    from time import monotonic
+    t0 = monotonic()
     tas = tasmota_if_defined(s)
     for d in drivers:
         print(f"▶️  Driver '{d.name}': start {minutes} min")
@@ -53,8 +55,12 @@ def start_boiler(drivers, minutes, s=None):
             extra = 0 if d.name == "mqtt_tasmota" else PULSE_MARGIN_MIN
             if extra and not tas.arm(minutes + extra):
                 print("⚠️  Tasmota backup timeout could not be set — the run goes ahead without it")
+            if extra:
+                print(f"⏱️  Tasmota backup timeout set in {monotonic() - t0:.1f}s")
             mark_pulse_check(s, datetime.now() + timedelta(minutes=minutes + extra + PULSE_CHECK_AFTER_MIN))
+        t1 = monotonic()
         if d.start(minutes):
+            print(f"⏱️  '{d.name}' switched on in {monotonic() - t1:.1f}s (total {monotonic() - t0:.1f}s)")
             return True, d.name
         print(f"⚠️  Driver '{d.name}' failed" + (" — trying next" if d is not drivers[-1] else ""))
     return False, None
