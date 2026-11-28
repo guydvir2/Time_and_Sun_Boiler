@@ -239,6 +239,7 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
 .svsum{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px}.svsum::-webkit-details-marker{display:none}
 .svsum::after{content:"▸";margin-left:auto;color:var(--mute)}details[open]>.svsum::after{content:"▾"}.svsum .bad{color:var(--bad);font-weight:600}
 details#services[open] #sv{margin-top:10px}
+.top2{display:grid;gap:0 10px}@media (min-width:720px){.top2{grid-template-columns:2fr 3fr}.top2 .hmeta,.top2 .hrow3{grid-template-columns:1fr 1fr}}
 </style></head><body>
 <main>
 <div class="holdbar" id="holdbar" hidden></div>
@@ -261,8 +262,8 @@ details#services[open] #sv{margin-top:10px}
 <!-- ============ HOME ============ -->
 <section class="tab" id="t-home">
   <div id="missedbox"></div>
-  <div class="hc" id="today"><div class="tl"><div class="lbl">Loading…</div></div></div>
-  <div class="hc" id="extra"></div>
+  <div class="top2"><div class="hc" id="today"><div class="tl"><div class="lbl">Loading…</div></div></div>
+  <div class="hc" id="extra"></div></div>
   <div class="hc" id="boiler"></div>
   <div id="foot"></div>
 </section>
@@ -392,10 +393,10 @@ function renderToday(d) {
   } else { label = d.auto.enabled ? "Today · expected" : "On hold · would be"; minutes = fd ? fd.minutes : "–"; }
   const top = h("div", "k", label), big = h("div", "hbig"); big.append(h("b", "", String(minutes)), h("span", "", "min"));
   box.append(top, big);
-  if (d.base) box.append(h("div", "why", `${Math.round(d.base.temp)}°C → ${Math.round(d.base.base_min)} min · clouds ${Math.round(d.base.clouds || 0)}% → +${Math.round(d.base.cloud_alpha * 100)}%`));
+  if (d.base) box.append(h("div", "why", `${Math.round(d.base.temp)}°C → ${Math.round(d.base.base_min)} min · clouds → +${Math.round(d.base.cloud_alpha * 100)}%`));
   const meta = h("div", "hmeta"), temps = fd ? fd.hours.map(x => x.t).filter(x => x != null) : [];
   meta.append(h("span", "", temps.length ? `${Math.round(Math.min(...temps))}–${Math.round(Math.max(...temps))}°C` : "–"),
-              h("span", "", fd ? `Clouds ${fd.mean_clouds}%` : planToday && p.clouds != null ? `Clouds ${p.clouds}%` : "–"),
+              h("span", "", d.base && d.base.clouds != null ? `Clouds ${Math.round(d.base.clouds)}%` : fd ? `Clouds ${fd.mean_clouds}%` : "–"),   /* the value the decision used */
               h("span", "", fd ? `Sun ${fd.sunrise}–${fd.sunset}` : "–"));
   const nexts = [...(d.upcoming || []).map(e => ({at: e.at, what: e.what, m: e.minutes}))].filter(e => e.at.slice(0, 10) === today && hm(e.at) !== start);
   nexts.sort((a, b) => a.at < b.at ? -1 : 1);
