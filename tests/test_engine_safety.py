@@ -106,7 +106,7 @@ if __name__ == "__main__":
 class TopUp(unittest.TestCase):
     def test_fixed_topup_after_run1(self):
         from boiler import rolling
-        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2
+        class S: max_manual_minutes = 180; max_run = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2
         now = datetime(2026, 11, 28, 17, 30)
         plan = rolling.new_plan(now.date())
         rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), now, final=True)
@@ -120,7 +120,7 @@ class TopUp(unittest.TestCase):
 
     def test_no_topup_when_sun_did_it(self):
         from boiler import rolling
-        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2
+        class S: max_manual_minutes = 180; max_run = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2
         now = datetime(2026, 11, 28, 17, 30)
         plan = rolling.new_plan(now.date())
         rolling.apply_estimate(plan, 0, 27, 10, datetime(2026, 11, 28, 16, 0), now, final=True)
@@ -131,7 +131,7 @@ class TopUp(unittest.TestCase):
 class TopUpToggle(unittest.TestCase):
     def test_toggle_off_skips_topup(self):
         from boiler import rolling
-        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2; run2_on = False
+        class S: max_manual_minutes = 180; max_run = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 20; run2_after_h = 2; run2_on = False
         now = datetime(2026, 11, 28, 17, 30)
         plan = rolling.new_plan(now.date())
         rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), now, final=True)
@@ -143,7 +143,7 @@ class Run2NotHoursLate(unittest.TestCase):
     def test_editing_after_hot_by_does_not_start_now(self):
         """Saving run 2 at 22:00 for a 21:00 hot-by must not slide the start to 22:00 (it fired straight away)."""
         from boiler import rolling
-        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 25; run2_after_h = 2; run2_on = True
+        class S: max_manual_minutes = 180; max_run = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 25; run2_after_h = 2; run2_on = True
         plan = rolling.new_plan(date(2026, 11, 28))
         rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), datetime(2026, 11, 28, 17, 0), final=True)
         rolling.sync_runs(plan, S, "18:30", datetime(2026, 11, 28, 17, 0))
@@ -155,7 +155,7 @@ class Run2NotHoursLate(unittest.TestCase):
 
     def test_slightly_late_still_runs(self):
         from boiler import rolling
-        class S: max_manual_minutes = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 25; run2_after_h = 2; run2_on = True
+        class S: max_manual_minutes = 180; max_run = 180; run1_pct = 100; run2_at = "21:00"; min_run = 5; run2_topup = 25; run2_after_h = 2; run2_on = True
         plan = rolling.new_plan(date(2026, 11, 28))
         rolling.apply_estimate(plan, 40, 20, 50, datetime(2026, 11, 28, 16, 0), datetime(2026, 11, 28, 17, 0), final=True)
         rolling.sync_runs(plan, S, "18:30", datetime(2026, 11, 28, 17, 0))

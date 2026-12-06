@@ -76,12 +76,15 @@ class HomeAssistantDriver(Driver):
         return self._post("script/turn_on", {"entity_id": f"script.{name}"}, f"script {name}")
 
     def start(self, minutes: int) -> bool:
+        """One run = one HA script. A run is never longer than the HA slider takes (Settings.max_run keeps it so);
+        it used to be split over script 1 + script 2, and a failure in the second half made the engine re-send
+        the whole start every 2 minutes (repeated switch-ons and notifications)."""
         s = self.s
-        first = min(minutes, s.ha_max_per_boiler)
-        rest = minutes - first
-        print(f"🏠 HA: boiler 1 = {first} min, boiler 2 = {rest} min")
-        ok = self._set_slider(s.ha_slider_1, first) and self._set_slider(s.ha_slider_2, rest)
-        ok = ok and self._run_script(s.ha_script_1)
-        if ok and rest > 0:
-            ok = self._run_script(s.ha_script_2)
-        return ok
+        first = min(int(minutes), s.ha_max_per_boiler)
+        if first < minutes:
+            print(f"⚠️  HA: {minutes} min asked, the slider takes {s.ha_max_per_boiler}: running {first}")
+        print(f"🏠 HA: boiler = {first} min")
+        ok = self._set_slider(s.ha_slider_1, first)
+        if ok and s.ha_slider_2:
+            self._set_slider(s.ha_slider_2, 0)            # keep the 2nd slider empty; its result never fails the run
+        return ok and self._run_script(s.ha_script_1)

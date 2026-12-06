@@ -127,6 +127,17 @@ def clear_pulse_check(s):
     _update(s, pulse_check=None)
 
 
+def relay_on_since(s):
+    """When the relay went ON, as the power monitor saw it (None: OFF, unknown, or ON since an unknown time)."""
+    r = _read_state(s).get("relay") or {}
+    if r.get("state") != "ON" or not r.get("since"):
+        return None
+    try:
+        return datetime.fromisoformat(r["since"])
+    except ValueError:
+        return None
+
+
 def load_heartbeat(s):
     return _read_state(s).get("heartbeat")
 

@@ -298,7 +298,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _controls(self):
         c = self.ctx
         return {"available": bool(c.drivers), "password_set": c.auth.enabled, "needs_setup": c.s.needs_setup,
-                "logged_in": c.auth.valid(self._token()), "max_minutes": c.s.max_manual_minutes,
+                "logged_in": c.auth.valid(self._token()), "max_minutes": c.s.max_run,
                 "can_stop": any(d.supports_stop for d in c.drivers) or tasmota_if_defined(c.s) is not None}
 
     # -- GET
@@ -357,7 +357,7 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._json(502, {"results": [], "error": f"City search unavailable ({type(e).__name__})"})
         elif path == "/api/schedule":
-            self._json(200, {"schedule": schedule.load(c.s), "max_minutes": c.s.max_manual_minutes,
+            self._json(200, {"schedule": schedule.load(c.s), "max_minutes": c.s.max_run,
                              "run1_pct": c.s.run1_pct, "run2_at": c.s.run2_at, "run2_topup": c.s.run2_topup, "run2_on": c.s.run2_on,
                              "controls": self._controls()})
         elif path == "/api/readings":                 # tap-temperature calibration readings: open, like the boiler buttons
@@ -473,8 +473,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _run(self, body):
         c, s = self.ctx, self.ctx.s
         m = body.get("minutes")
-        if isinstance(m, bool) or not isinstance(m, (int, float)) or int(m) != m or not 1 <= int(m) <= s.max_manual_minutes:
-            return self._json(400, {"ok": False, "message": f"Minutes must be a whole number from 1 to {s.max_manual_minutes}"})
+        if isinstance(m, bool) or not isinstance(m, (int, float)) or int(m) != m or not 1 <= int(m) <= s.max_run:
+            return self._json(400, {"ok": False, "message": f"Minutes must be a whole number from 1 to {s.max_run}"})
         m = int(m)
         at = body.get("at")
         if at:                                          # "HH:MM" later today: the engine starts it
@@ -581,7 +581,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _save_schedule(self, body):
         s = self.ctx.s
         try:
-            sched = schedule.validate(body.get("schedule"), s.max_manual_minutes)
+            sched = schedule.validate(body.get("schedule"), s.max_run)
             r2 = body.get("run2")
             if r2 is not None:                                # run 2 lives next to run 1 in the UI, in settings.json on disk
                 from . import setup

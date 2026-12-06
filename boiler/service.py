@@ -14,7 +14,8 @@ from .formula import Formula, daily_mean, explain, load_formula
 from .weather import get_day, csv_path, save_csv
 from .state import (load_last_update, save_last_update, save_attempt, log_decision, save_heartbeat,
                     auto_enabled, save_plan, load_plan, preset_done, mark_preset_done, load_running,
-                    load_later, clear_later, load_pulse_check, clear_pulse_check, mark_pulse_check)
+                    load_later, clear_later, load_pulse_check, clear_pulse_check, mark_pulse_check,
+                    relay_on_since)
 from .activity import log_event, trim
 from .drivers import build_drivers, start_boiler, tasmota_if_defined
 from . import schedule, runs, rolling, missed
@@ -38,6 +39,14 @@ def estimate(s, formula, now):
         return None
     info = explain(t, cc, formula)
     return info["result_min"], t, cc, rolling.lock_time(now.date(), day["sunset"], formula), day["rows"]
+
+
+def _came_on_after(s, tried_at):
+    """True when the power monitor saw the relay switch ON at or after a start attempt (1 min margin)."""
+    since = relay_on_since(s)
+    if not since or not tried_at:
+        return False
+    return since >= datetime.fromisoformat(tried_at) - timedelta(minutes=1)
 
 
 def start_now(s, drivers, minutes, source, label):
@@ -172,6 +181,11 @@ class Engine:
         plan = load_plan(s)
         if plan and plan.get("date") == today and "runs" in plan and plan.get("minutes") is not None:
             rolling.sync_runs(plan, s, schedule.load(s)["ready_by"], now)
+            cap = plan.get("cap")
+            if cap and plan.get("cap_logged") != [cap["run1_need"], cap["dropped"]]:
+                plan["cap_logged"] = [cap["run1_need"], cap["dropped"]]
+                log_event(s, "auto", f"Run 1 needs {cap['run1_need']} min, limited to {cap['max_run']} (max per run)"
+                          + (f"; {cap['dropped']} min do not fit in run 2 either" if cap["dropped"] else "; the rest goes to run 2"), False)
             for run in plan["runs"]:
                 if not rolling.startable(plan, run, s.min_run):
                     continue
@@ -183,6 +197,14 @@ class Engine:
                     missed.add(s, f"run{run['n']}:{plan['date']}", "run", f"Run {run['n']}", run["minutes"], start_at, "auto")
                 elif self._may_try(f"run{run['n']}", START_RETRY_MIN):
                     label = f"Run {run['n']}" + ("" if plan["status"] == "final" else " (on estimate)")
+                    if run["status"] == "failed" and _came_on_after(s, run.get("tried_at")):
+                        # The last try reported a failure, but the relay DID switch ON after it (a partial start, e.g.
+                        # one HA script ran and a later call failed). Sending it again only repeats the switch-on.
+                        run["status"] = "started"
+                        runs.record_start(s, run["minutes"], "auto")
+                        log_event(s, "auto", f"{label}: the boiler is already ON since the last try, not sent again", True)
+                        continue
+                    run["tried_at"] = now.isoformat(timespec="seconds")
                     ok, used = start_now(s, self.drivers, run["minutes"], "auto", label)
                     run["status"] = "started" if ok else "failed"
                     if ok:

@@ -67,7 +67,7 @@ def sync_runs(plan, s, ready_by, now):
     MIN_RUN = max(1, getattr(s, "min_run", 5))
     if plan.get("minutes") is None:
         return plan
-    cap, total = s.max_manual_minutes, plan["minutes"]
+    cap, total = s.max_run, plan["minutes"]
     lock_at = datetime.fromisoformat(plan["lock_at"])
     final = plan["status"] == "final"
     r1_target, _ = split(total, s.run1_pct, cap)
@@ -99,6 +99,7 @@ def sync_runs(plan, s, ready_by, now):
         m2 = max(0, total - ran1)
         if topup and total >= MIN_RUN:                     # top-up mode: fixed reheat after the first showers
             m2 += topup
+        m2_wanted = m2
         m2 = min(m2, cap)
         r2["minutes"] = m2
         r1_end = datetime.fromisoformat(r1["ready_at"]) if r1.get("ready_at") else lock_at
@@ -118,7 +119,16 @@ def sync_runs(plan, s, ready_by, now):
                 at = now
         r2["start_at"], r2["ready_at"] = _iso(at), _iso(at + timedelta(minutes=m2))
         r2["status"] = "planned" if m2 >= MIN_RUN else "skipped"
+        _note_cap(plan, int(round(total * s.run1_pct / 100)), cap, max(0, m2_wanted - m2))
     return plan
+
+
+def _note_cap(plan, run1_need, cap, run2_dropped):
+    """Record when the day needed more than one run may take: shown on Home, logged once."""
+    if run1_need > cap or run2_dropped > 0:
+        plan["cap"] = {"run1_need": run1_need, "max_run": cap, "dropped": run2_dropped}
+    else:
+        plan.pop("cap", None)
 
 
 def startable(plan, run, min_run=5):

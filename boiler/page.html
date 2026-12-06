@@ -236,6 +236,7 @@ body.onhold #today,body.onhold #next{filter:grayscale(1);opacity:.5}
 .ht{font-size:15px;font-weight:600;margin-bottom:12px}
 .hbig{display:flex;align-items:baseline;gap:6px;margin:2px 0 2px}.hbig b{font-size:40px;font-weight:600;line-height:1}.hbig span{color:var(--mute)}
 .why{font-size:12.5px;color:var(--mute);margin-bottom:10px}
+.why.capnote{color:var(--warn);font-weight:600}
 .hmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:13.5px;color:var(--mute);margin-bottom:12px}
 .hrow3{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:10px;font-size:14.5px}.hrow3 .v{font-weight:600}
 .hc.act{display:flex;align-items:center;gap:10px;border-left:3px solid var(--warn);border-radius:0 8px 8px 0;padding:12px 16px}
@@ -446,6 +447,7 @@ function renderToday(d) {
   const row = h("div", "hrow3"); row.append(cell("Start", start), cell("Stop", stop), cell("Next", nx ? `${nx.what.replace(/ \(.*\)/, "")} ${hm(nx.at)}` : ""));
   box.append(meta, row);
   if (planToday && p.status !== "final" && p.lock_at) box.append(h("div", "why", `Final after ${hm(p.lock_at)}`));
+  if (planToday && p.cap) box.append(h("div", "why capnote", `Needed ${p.cap.run1_need} min, limited to ${p.cap.max_run}` + (p.cap.dropped ? ` · ${p.cap.dropped} min dropped` : " · rest moved to run 2")));
 }
 
 const money = (d, v) => `${d.energy.currency}${Number(v || 0).toFixed(2)}`;
@@ -1012,7 +1014,7 @@ function renderSettings() {
   card("Updates", c => updatesCard(c));
 
   group("🔥", "Thermal & prediction", "runs, heat-up time, formula");
-  card("Runs", c => { c.append(fld("Max on per run (minutes)", "max_manual_minutes", {type: "number", hint: "No single run is longer than this: daily runs, presets and extra hot water."}),
+  card("Runs", c => { c.append(fld("Max on per run (minutes)", "max_manual_minutes", {type: "number", hint: "No single run is longer than this: daily runs, presets and extra hot water. With Home Assistant it is also never more than HA\u2019s slider max (Home Assistant group)."}),
                                fld("Min run (minutes)", "min_run", {type: "number", hint: "A daily run shorter than this is skipped: not worth switching on."}),
                                fld("Run 1 share of the day (%)", "run1_pct", {type: "number", hint: "100 = all in run 1. Less leaves the rest for run 2, for later showers."})); });
   card("Boiler", c => { c.id = "fullheat"; fullHeat(c); });

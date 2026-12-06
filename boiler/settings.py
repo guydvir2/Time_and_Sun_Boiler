@@ -127,6 +127,11 @@ class Settings:
         # Manual buttons (Run/Stop) only work when a password is set. Keep it in config.local.ini or env.
         self.dashboard_password = env.get("DASHBOARD_PASSWORD", "")
         self.max_manual_minutes = int(g("dashboard", "max_manual_minutes", fallback="180"))
+        # ONE limit for a single run (daily runs, presets, extra hot water). When Home Assistant switches the
+        # boiler it is also never more than HA's slider takes: a longer run used to be split over two HA scripts.
+        self.max_run = self.max_manual_minutes
+        if "homeassistant" in self.driver_names:
+            self.max_run = min(self.max_run, self.ha_max_per_boiler)
 
         # --- energy cost (estimate: minutes on x boiler power x price) ---
         self.boiler_kw = float(g("energy", "boiler_kw", fallback="3.0"))          # heater power; set it to yours
