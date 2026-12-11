@@ -1,12 +1,19 @@
 services:
   boiler:
-    build: .
+    build:
+      context: .
+      args:
+        BUILD_BRANCH: ${BUILD_BRANCH:-unknown}
+        BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
+    image: boilermind
     container_name: boilermind
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # updater link
     ports:
-      - "8080:8080"
-    env_file: boiler.env              # secrets: DASHBOARD_PASSWORD, MQTT_PASSWORD, HA_TOKEN
+      - "${PORT:-8080}:8080"
+    env_file: boiler.env                       # secrets: DASHBOARD_PASSWORD, MQTT_PASSWORD, HA_TOKEN
     environment:
-      TZ: Asia/Jerusalem              # run times follow this clock: set your own time zone
+      TZ: ${TZ_NAME:-Asia/Jerusalem}
     volumes:
-      - ./data:/data                  # settings, state and history live here (survives updates)
+      - ./data:/data                           # settings, state and history (survives updates)
