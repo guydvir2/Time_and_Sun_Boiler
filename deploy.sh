@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ONE command updates BoilerMind on the VM: pull the newest code (this script included), back up,
-# rebuild, recreate the container, show the result. Plain docker (no compose). Run it from anywhere:
+# rebuild, recreate the container, show the result. Uses docker compose (stack visible in Portainer).
 #
 #   ~/pythons/dockers/Time_and_Sun_Boiler/deploy.sh              # update the branch checked out now
 #   ~/pythons/dockers/Time_and_Sun_Boiler/deploy.sh <branch>     # switch to <branch> first
@@ -48,14 +48,15 @@ if ! ( umask 077; tar czf "$BACKUP" data boiler.env ) 2>/dev/null; then
 fi
 echo "🟢 Backup: $BACKUP ($(du -h "$BACKUP" | cut -f1))"
 
-echo "🟡 2/3  Rebuilding the image"
-docker build --build-arg BUILD_BRANCH="$(git rev-parse --abbrev-ref HEAD)" \
-    --build-arg BUILD_COMMIT="$(git rev-parse --short HEAD)" -t "$NAME" .
-
-echo "🟡 3/3  Recreating the container (data/ is mounted, nothing is lost)"
-docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" --restart unless-stopped --add-host=host.docker.internal:host-gateway -p "$PORT:8080" --env-file boiler.env \
-    -e TZ="$TZ_NAME" -v "$PWD/data:/data" "$NAME" >/dev/null
+echo "🟡 2-3/3  Rebuilding and recreating via compose (data/ is mounted, nothing is lost)"
+export BUILD_BRANCH="$(git rev-parse --abbrev-ref HEAD)" BUILD_COMMIT="$(git rev-parse --short HEAD)"
+export PORT TZ_NAME
+# remove a container not created by compose (one-time migration from plain docker run)
+if [ -n "$(docker ps -aq -f name="^${NAME}$")" ] && \
+   [ -z "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$NAME" 2>/dev/null)" ]; then
+    docker rm -f "$NAME" >/dev/null
+fi
+docker compose up -d --build
 sleep 6
 
 ls -1t "$BACKUP_DIR"/boiler-*.tgz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
